@@ -78,6 +78,9 @@
    {:id :level :long "--level" :short "-l" :arg "LEVEL"
     :choices [:aa :aa-large :aaa]
     :doc "aa (4.5:1, default), aa-large (3:1) or aaa (7:1)"}
+   {:id :prefer :long "--prefer" :arg "ORDER"
+    :choices [:best :first]
+    :doc "Select the best contrast or first passing candidate"}
    {:id :on :long "--on" :arg "BACKGROUND"
     :parse (:parse commands/color-param)
     :doc "The background color"}

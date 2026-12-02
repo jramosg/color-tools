@@ -314,7 +314,7 @@ including with empty input or `--quiet`.
 | Code | Meaning |
 | --- | --- |
 | `0` | Success. For checks: the check passed. |
-| `1` | A check failed: contrast below `--level`, `validate` on bad input, `similar`, `is` and `gamut` answering no, or `accessible` finding no color. |
+| `1` | A check failed: contrast below `--level`, `validate` on bad input, `similar`, `is` and `gamut` answering no, or `accessible` or `most-readable` finding no color. |
 | `2` | Invalid input or usage. The message is on stderr and stdout is empty. |
 
 Results go to stdout. Errors and warnings go to stderr, prefixed with
@@ -602,6 +602,16 @@ pass      false
 The check compares the unrounded ratio, so a pair at 4.4999:1 fails `aa`
 even though the ratio displays as 4.5. For translucent text, the CLI measures
 the color after compositing it onto the background.
+
+Use `most-readable` with an opaque background and opaque candidates. By
+default it picks the highest contrast, retaining the first candidate in a tie.
+Use `--level` to require a minimum, or `--prefer first` to try candidates in
+order (AA by default). When none pass, it prints `none` and exits 1.
+
+```console
+$ color-tools most-readable '#175a31' '#0b3820' --on '#84cf96' --prefer first
+#0b3820
+```
 
 `accessible` finds the nearest whole HSL lightness that meets `--level`
 (default `aa`) on a background, keeping hue and saturation. If your color
@@ -929,6 +939,7 @@ public var, including new additions to the library.
 | `map->Oklab` | `convert` |
 | `mix` | `mix` |
 | `monochromatic` | `palette` |
+| `most-readable` | `most-readable` |
 | `muted?` | `is` |
 | `name->hex` | `convert` |
 | `normalize-css-color-string` | `convert` |

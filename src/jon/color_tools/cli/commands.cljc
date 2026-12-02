@@ -501,6 +501,14 @@
                  pass?))
       (apply array-map result))))
 
+(defn- most-readable [{:keys [color]} {:keys [on] :as opts}]
+  (when (some #(< (:a %) 1) (cons on color))
+    (throw (parse/usage-error
+            "most-readable needs opaque colors"
+            "Composite each translucent layer with blend --mode alpha first.")))
+  (let [found (ct/most-readable on color opts)]
+    (verdict found (some? found))))
+
 (defn- accessible! [{:keys [color]} {:keys [on level]}]
   (let [level (or level :aa)
         found (ct/find-accessible-color on color level)]
@@ -630,6 +638,20 @@
                "accessible '#3498db' --on '#ffffff' --level aaa"]
     :api '[find-accessible-color]
     :run accessible!}
+
+   {:name "most-readable"
+    :group :accessibility
+    :summary "Select a readable foreground from a palette"
+    :doc (str "Selects the highest-contrast candidate on an opaque background."
+              "\nWith --level, exits 1 if none pass. With --prefer first, picks"
+              "\nthe first passing candidate (default level aa)."
+              "\nComposite translucent colors before selection.")
+    :params [(variadic color-param 1)]
+    :opts [{:id :on :required? true :doc "The opaque background (required)"}
+           [:level "Require aa, aa-large or aaa"] :prefer]
+    :examples ["most-readable '#175a31' '#0b3820' --on '#84cf96'"]
+    :api '[most-readable]
+    :run most-readable}
 
    {:name "text-color"
     :aliases ["contrast-text"]

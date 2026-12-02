@@ -553,6 +553,14 @@
     (is (fails-with? 2 "invalid color \"nope\""
                      "accessible" "#fff" "--on" "nope"))))
 
+(deftest most-readable-test
+  (is (= ["#000000"] (lines "most-readable" "#555" "#000" "--on" "#fff")))
+  (is (= ["#555555"] (lines "most-readable" "#555" "#000" "--on" "#fff"
+                            "--prefer" "first")))
+  (is (= 1 (:exit (run "most-readable" "#175a31" "--on" "#84cf96"
+                       "--level" "aa"))))
+  (is (= 2 (:exit (run "most-readable" "#0008" "--on" "#fff")))))
+
 (deftest text-color-level-test
   (testing "text-color, its alias and info honor each requested level"
     (doseq [[background level expected]
