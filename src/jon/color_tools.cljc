@@ -890,6 +890,32 @@
    (>= (raw-contrast-ratio color1 color2)
        (contrast-threshold level))))
 
+(defn most-readable
+  "Return the original candidate with the highest unrounded WCAG contrast
+   on background. Ties keep the earlier candidate. Supply :level to require
+   :aa, :aa-large or :aaa. With :prefer :first, return the first candidate
+   meeting the level (default :aa). Return nil when no candidate qualifies.
+   Composite translucent colors onto their surface before calling."
+  ([background candidates] (most-readable background candidates {}))
+  ([background candidates {:keys [level prefer method]
+                           :or {prefer :best method :wcag}}]
+   (when-not (= method :wcag)
+     (throw (ex-info "Unknown contrast method" {:method method})))
+   (let [threshold (when (or level (= prefer :first))
+                     (contrast-threshold level))]
+     (case prefer
+       :first (first (filter #(>= (raw-contrast-ratio background %) threshold)
+                             candidates))
+       :best (first
+              (reduce (fn [[_ best-ratio :as best] candidate]
+                        (let [ratio (raw-contrast-ratio background candidate)]
+                          (if (and (> ratio best-ratio)
+                                   (or (nil? threshold) (>= ratio threshold)))
+                            [candidate ratio]
+                            best)))
+                      [nil 0] candidates))
+       (throw (ex-info "Unknown candidate preference" {:prefer prefer}))))))
+
 (defn find-accessible-color
   "Find the variant of `target-color` nearest to it in lightness that meets
    a WCAG contrast level against `background`.

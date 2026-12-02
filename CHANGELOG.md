@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file. This change
 
 ## Unreleased
 ### Added
+- `most-readable` selects a foreground from a palette by WCAG contrast or
+  preference order ([#104](https://github.com/jramosg/color-tools/issues/104)).
 - `oklab` builds an `Oklab` record from `l`, `a` and `b`. Alpha defaults
   to 1.0 ([#7](https://github.com/jramosg/color-tools/issues/7)).
 - `->oklab-space` converts a color to an `Oklab` record, which keeps alpha.
