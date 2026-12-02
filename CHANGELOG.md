@@ -28,6 +28,8 @@ All notable changes to this project will be documented in this file. This change
     AA, AA for large text, or AAA
   - The [CLI guide](doc/cli.md#library-coverage) maps color operations to
     commands, with examples and output formats
+- `most-readable` selects a foreground from a palette by WCAG contrast or
+  preference order ([#104](https://github.com/jramosg/color-tools/issues/104)).
 - `oklab` builds an `Oklab` record from `l`, `a` and `b`. Alpha defaults
   to 1.0 ([#7](https://github.com/jramosg/color-tools/issues/7)).
 - `->oklab-space` converts a color to an `Oklab` record, which keeps alpha.

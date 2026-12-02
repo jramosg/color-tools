@@ -11,6 +11,8 @@ colors, generate palettes, check contrast, and build accessible theme tokens.
 Try the color picker, format converter, gradient generator, WCAG contrast
 checker, and color harmonies.
 
+For coding assistants, see the [guide to using the library](doc/coding-agents.md).
+
 ## Features
 
 - Convert hex, RGB, RGBA, HSL, HSV, Lab, Oklab and OKLCh colors.
