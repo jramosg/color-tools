@@ -643,6 +643,7 @@ Choose a function for the input and result you need:
 | --- | --- | --- |
 | Two colors | Their contrast ratio | `contrast-ratio` |
 | Two colors | A yes or no for a WCAG level | `accessible?` |
+| A background and candidates | The most readable candidate | `most-readable` |
 | A background | Black or white text for it | `get-contrast-text` |
 | A background and a text color that fails on it | The nearest shade of that color that passes | `find-accessible-color` |
 | One brand color | A whole set of UI colors with text colors | `accessible-theme` |
@@ -714,6 +715,26 @@ darker and a lighter variant are equally near, it tries the darker one first.
 
 Returns a hex string for string input and an RGB vector otherwise.
 
+### `most-readable`
+
+`(most-readable background candidates)` returns the original candidate with the
+highest unrounded WCAG contrast. Ties keep the first candidate. Pass
+`{:level :aa}` to require a minimum, or `{:level :aa :prefer :first}` to
+choose the first passing candidate in brand preference order. With
+`:prefer :first`, the level defaults to AA. An empty list or a list with no
+qualifying candidate returns `nil`. Use opaque or already composited colors.
+
+For a chip filled with the fifth green, try darker greens first, then wrap to
+the lightest. The ninth shade reaches 4.46:1. The tenth passes AA at 7.09:1.
+
+```clojure
+(def greens ["#f0faf2" "#ddf5e1" "#c2eccb" "#a4dfb2" "#84cf96"
+             "#62b97a" "#459b60" "#2c7d47" "#175a31" "#0b3820"])
+(most-readable (greens 4) (concat (subvec greens 5) (subvec greens 0 4))
+               {:level :aa :prefer :first})
+;=> "#0b3820"
+```
+
 ### `get-contrast-text`
 
 ```clojure
@@ -721,7 +742,8 @@ Returns a hex string for string input and an RGB vector otherwise.
 (get-contrast-text background-color level) => string
 ```
 
-Picks black or white text for a background and returns it as a hex string.
+The black-or-white case of `most-readable` tries white first and falls back
+to the higher-contrast choice when neither passes. It returns a hex string.
 
 It returns white when white meets the level on the background, black when
 only black does, and whichever has more contrast when neither does. White

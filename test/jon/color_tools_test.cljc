@@ -556,6 +556,26 @@
                                  (sut/accessible? bg text-color :aa-large)))]
       (is (every? test-accessibility bg-colors)))))
 
+(deftest most-readable-test
+  (let [greens ["#f0faf2" "#ddf5e1" "#c2eccb" "#a4dfb2" "#84cf96"
+                "#62b97a" "#459b60" "#2c7d47" "#175a31" "#0b3820"]
+        bg (greens 4)
+        ordered (concat (subvec greens 5) (subvec greens 0 4))]
+    (is (= [4.46 7.09] (mapv #(sut/contrast-ratio bg %) (subvec greens 8))))
+    (is (= (greens 9)
+           (sut/most-readable bg ordered {:level :aa :prefer :first}))))
+  (let [bg "#ffffff"
+        ink (sut/color "#123456")
+        candidates [ink [0 0 0] "#000"]]
+    (is (= [0 0 0] (sut/most-readable bg candidates)))
+    (is (= ink (sut/most-readable bg candidates {:prefer :first})))
+    (is (nil? (sut/most-readable bg [])))
+    (is (= "#eee" (sut/most-readable bg ["#eee"])))
+    (is (nil? (sut/most-readable bg [[0 111 251]] {:level :aa})))
+    (is (= [118.9 118.9 118.9]
+           (sut/most-readable bg [[118.91 118.91 118.91]
+                                  [118.9 118.9 118.9]])))))
+
 (deftest test-color-harmony
   (testing "Complementary color"
     (let [red "#ff0000"
