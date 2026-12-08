@@ -9,7 +9,7 @@ on:
 
 jobs:
   build-and-deploy:
-    name: Build and Deploy to VPS
+    name: Deploy to VPS
     runs-on: ubuntu-latest
     # head_branch alone is not enough: a fork PR from a branch named
     # "master" also reports head_branch == 'master'. Require a push to
@@ -28,70 +28,33 @@ jobs:
                  '[skip deploy]'))
     permissions:
       contents: read
+      actions: read
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
-      - name: Set up JDK
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '25'
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-
-      - name: Install Clojure
-        uses: DeLaGuardo/setup-clojure@6d46099eae24853c33c0482f2bb54edf4f1a4c74 # 13.7.0
-        with:
-          cli: latest
-
-      - name: Cache Clojure dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.m2/repository
-            ~/.gitlibs
-            ~/.deps.clj
-          key: clj-${{ hashFiles('demo/deps.edn') }}
-          restore-keys: clj-
-
-      - name: Cache npm dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: demo/node_modules
-          key: npm-${{ hashFiles('demo/package-lock.json') }}
-          restore-keys: npm-
-
-      - name: Cache shadow-cljs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: demo/.shadow-cljs
-          key: shadow-${{ hashFiles('demo/deps.edn', 'demo/shadow-cljs.edn') }}
-          restore-keys: shadow-
-
-      - name: Install npm dependencies
-        working-directory: demo
-        run: npm ci
-
-      - name: Build demo
-        working-directory: demo
+      # Checks already built and packaged the demo for this commit. Manual
+      # runs deploy the demo from the latest successful master push.
+      - name: Find the Checks run to deploy
+        id: run
         env:
-          CI: true
-        run: npm run build
-
-      - name: Patch index.html with hashed JS filename
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
-          JS_FILE=$(grep -o '"main\.[^"]*\.js"' demo/public/js/manifest.edn | tr -d '"')
-          sed -i "s|js/main\.js|js/${JS_FILE}|g" demo/public/index.html
+          set -eu
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list -R "$REPO" --workflow Checks \
+              --branch master --event push --status success --limit 1 \
+              --json databaseId --jq '.[0].databaseId')
+          fi
+          test -n "$RUN_ID" || { echo "no Checks run found"; exit 1; }
+          echo "id=$RUN_ID" >> "$GITHUB_OUTPUT"
 
-      - name: Package static files
-        run: tar -czf color-tools-demo.tar.gz -C demo/public .
+      - name: Download the demo bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: color-tools-demo
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Deploy through the restricted CI gate
         # The key can only run `deploy color-tools` on the server, which

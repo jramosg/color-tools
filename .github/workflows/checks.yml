@@ -117,6 +117,25 @@ jobs:
           CI: true
         run: npm run build
 
+      - name: Patch index.html with hashed JS filename
+        run: |
+          JS_FILE=$(grep -o '"main\.[^"]*\.js"' demo/public/js/manifest.edn | tr -d '"')
+          sed -i "s|js/main\.js|js/${JS_FILE}|g" demo/public/index.html
+
+      - name: Package static files
+        run: tar -czf color-tools-demo.tar.gz -C demo/public .
+
+      # The deploy workflow ships this exact build instead of compiling the
+      # demo a second time.
+      - name: Upload demo bundle
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: color-tools-demo
+          path: color-tools-demo.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
   docker-build:
     name: Build release Docker image
     runs-on: ubuntu-latest
