@@ -3,7 +3,7 @@
   "version": "1.4.0",
   "private": true,
   "devDependencies": {
-    "shadow-cljs": "3.5.15"
+    "shadow-cljs": "3.6.0"
   },
   "dependencies": {
     "react": "^19.3.1",
