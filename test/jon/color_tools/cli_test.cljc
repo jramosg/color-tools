@@ -802,6 +802,9 @@
          (out "completions" "fish")
          (str "-n 'not __color_tools_command >/dev/null; or contains -- "
               "(__color_tools_command) help' -l to -s t"))))
+  (testing "help completes completions as a topic"
+    (is (re-find #"\(__color_tools_command\) help' -a '[^']* completions'"
+                 (out "completions" "fish"))))
   (testing "the scripts say which shell they are for"
     (is (str/starts-with? (out "completions" "bash") "# bash completion"))
     (is (str/starts-with? (out "completions" "zsh") "#compdef color-tools"))

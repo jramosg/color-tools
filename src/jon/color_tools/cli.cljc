@@ -660,7 +660,8 @@
             [n (completion-options command)]))
     :options (map #(cond-> % (:complete %) (assoc :choices (:complete %)))
                   option-specs)
-    :first-arguments (into {"help" (map :name commands/commands)
+    :first-arguments (into {"help" (concat (map :name commands/commands)
+                                           ["completions"])
                             "completions" completions/shells}
                            (keep (fn [{:keys [name params]}]
                                    (when-let [choices (:choices
