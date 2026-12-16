@@ -35,6 +35,11 @@
       (is (str/includes? help "Exit codes:"))
       (is (= help (out "help")))
       (is (= help (out "--help")))))
+  (testing "completions and the color shorthand have help"
+    (is (str/starts-with? (out "help" "completions")
+                          "Usage: color-tools completions bash|zsh|fish"))
+    (is (= (out "help" "completions") (out "completions" "--help")))
+    (is (= (out "help" "info") (out "#3498db" "--help"))))
   (testing "command help, three ways"
     (let [help (out "help" "convert")]
       (is (str/starts-with? help "Usage: color-tools convert COLOR..."))
@@ -63,6 +68,9 @@
     ["names" "extra"] "unexpected argument \"extra\""
     ["names" "-"] "unexpected argument \"-\"\nUsage: color-tools names"
     ["lighten" "#fff" "0.1" "-"] "unexpected argument \"-\""
+    ["completions" "bash" "--mode" "dark"]
+    "--mode is not an option of 'completions'"
+    ["completions" "bash" "--quiet"] "--quiet is not an option of 'completions'"
     ["convert" "#fff" "--bogus"] "unknown option --bogus\n"
     ["convert" "#fff" "-x"] "unknown option -x\n"
     ["similar" "red" "red" "--threshold" "-1"] "--threshold must be at least 0"

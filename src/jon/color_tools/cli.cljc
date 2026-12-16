@@ -625,6 +625,9 @@
              (update :choices #(vec (remove #{:css} %)))))
          (distinct (map :id options)))))
 
+(def ^:private completions-usage
+  (str "Usage: " program " completions bash|zsh|fish"))
+
 (defn- completion-script
   "The completion script for the shell named by `args`."
   [args]
@@ -633,7 +636,7 @@
             (if (empty? args)
               "missing SHELL"
               (str "unexpected argument " (pr-str (second args))))
-            (str "Usage: " program " completions bash|zsh|fish"))))
+            completions-usage)))
   (completions/script
    (parse/parse-choice "SHELL" completions/shells (first args))
    {:commands (concat (mapcat (fn [command]
@@ -647,7 +650,7 @@
     :global-options (map option-by-id global-options)
     :command-options
     (into {"help" (map option-by-id global-options)
-           "completions" (map option-by-id global-options)}
+           "completions" [(option-by-id :help)]}
           (for [command commands/commands
                 n (cons (:name command) (:aliases command))]
             [n (completion-options command)]))
@@ -668,6 +671,32 @@
   (or (= "-" word)
       (nil? (:error (parse/try-color word)))))
 
+(defn- completions-help []
+  (str completions-usage "\n\n"
+       "Print a shell completion script.\n\n"
+       "Examples:\n"
+       "  source <(" program " completions bash)\n"
+       "  source <(" program " completions zsh)\n"
+       "  " program " completions fish > ~/.config/fish/completions/"
+       program ".fish\n"))
+
+(defn- help-for
+  "Help for the command `word` names. A color stands for info, as it does
+   in place of a command."
+  [word]
+  (cond
+    (= "completions" word) (completions-help)
+    (command-by-name word) (command-help (command-by-name word))
+    (color-word? word) (command-help (command-by-name "info"))
+    :else (throw (unknown-command word))))
+
+(defn- check-completion-options [opts]
+  (when-let [id (first (keys opts))]
+    (throw (parse/usage-error
+            (str (:long (option-by-id id))
+                 " is not an option of 'completions'")
+            completions-usage))))
+
 (defn- dispatch! [argv process]
   (let [{:keys [opts args]} (parse-argv! argv)
         [word & more] args]
@@ -681,14 +710,14 @@
       (= ["help" "help"] [word (first more)])
       {:exit exit-ok :out (top-help) :err ""}
 
-      (= "help" word)
-      {:exit exit-ok :out (command-help (find-command (first more))) :err ""}
+      (or (= "help" word) (:help opts))
+      {:exit exit-ok
+       :out (help-for (if (= "help" word) (first more) word))
+       :err ""}
 
       (= "completions" word)
-      {:exit exit-ok :out (completion-script more) :err ""}
-
-      (:help opts)
-      {:exit exit-ok :out (command-help (find-command word)) :err ""}
+      (do (check-completion-options opts)
+          {:exit exit-ok :out (completion-script more) :err ""})
 
       ;; A color where a command goes is shorthand for info.
       (and (not (command-by-name word)) (color-word? word))
