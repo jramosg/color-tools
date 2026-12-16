@@ -672,7 +672,8 @@ test/cli-smoke.sh node npm/color-tools.js
 ```
 
 The generated `npm/color-tools.js` is ignored by Git; rebuild it for every
-release.
+release. `npm/LICENSE` is a copy of the root `LICENSE`, so the package
+carries its license; keep the two identical.
 
 Enter the package directory, check your npm login, and preview the package:
 
@@ -682,16 +683,18 @@ npm whoami
 npm pack --dry-run
 ```
 
-Run `npm login` if needed. Confirm the preview includes `color-tools.js`,
-then publish:
+Run `npm login` if needed. Confirm the preview lists `color-tools.js`,
+`LICENSE`, `README.md` and `package.json`, then publish:
 
 ```bash
 npm publish --access public
 ```
 
-Verify the published version and run the package from the registry:
+Verify the published version and run the package from the registry. Do this
+outside `npm/`, where `npx` would pick the local package instead:
 
 ```bash
+cd ..
 npm view @jramosg/color-tools version
 npx --yes @jramosg/color-tools help
 ```
