@@ -40,6 +40,8 @@
                           "Usage: color-tools completions bash|zsh|fish"))
     (is (= (out "help" "completions") (out "completions" "--help")))
     (is (= (out "help" "info") (out "#3498db" "--help"))))
+  (testing "command help lists an overridden global option once"
+    (is (= 1 (count (re-seq #"-f, --format" (out "help" "theme"))))))
   (testing "command help, three ways"
     (let [help (out "help" "convert")]
       (is (str/starts-with? help "Usage: color-tools convert COLOR..."))

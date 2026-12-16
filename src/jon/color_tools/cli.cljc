@@ -256,7 +256,9 @@
                 "\n"))
          (when (seq own)
            (str "\nOptions:\n" (columns (option-rows own))))
-         "\nGlobal options:\n" global-option-help
+         "\nGlobal options:\n"
+         (columns (option-rows (remove (comp (set (map :id own)) :id)
+                                       (map option-by-id global-options))))
          (when-let [examples (seq (:examples command))]
            (str "\nExamples:\n"
                 (str/join (map #(str "  " program " " % "\n") examples))))

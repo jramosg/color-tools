@@ -187,7 +187,7 @@
   [rgb]
   (let [level (fn [channel]
                 (apply min-key
-                       #(Math/abs (- channel (ansi-cube-levels %)))
+                       #(abs (- channel (ansi-cube-levels %)))
                        (range 6)))
         [r g b :as indices] (mapv level rgb)
         cube (mapv ansi-cube-levels indices)
