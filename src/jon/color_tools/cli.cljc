@@ -349,6 +349,8 @@
   (when (and (:precision opts) (:significant opts))
     (throw (parse/usage-error
             "use --precision or --significant, not both")))
+  (when (and (:color opts) (:no-color opts))
+    (throw (parse/usage-error "use --color or --no-color, not both")))
   (let [allowed (into (set global-options)
                       (map :id)
                       (command-options command))]

@@ -68,6 +68,8 @@
     ["names" "extra"] "unexpected argument \"extra\""
     ["names" "-"] "unexpected argument \"-\"\nUsage: color-tools names"
     ["lighten" "#fff" "0.1" "-"] "unexpected argument \"-\""
+    ["convert" "#fff" "--color" "always" "--no-color"]
+    "use --color or --no-color, not both"
     ["completions" "bash" "--mode" "dark"]
     "--mode is not an option of 'completions'"
     ["completions" "bash" "--quiet"] "--quiet is not an option of 'completions'"
