@@ -2,6 +2,8 @@
 All notable changes to this project will be documented in this file. This change log follows the conventions of [keepachangelog.com](http://keepachangelog.com/).
 
 ## Unreleased
+
+## [1.5.0] - 2026-12-16
 ### Added
 - `color-tools`, a command-line interface to the whole library: convert
   formats, adjust, mix and blend colors, generate palettes, gradients and

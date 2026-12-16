@@ -61,13 +61,13 @@ See the [demo README](demo/README.md) for its file layout.
 Add the following dependency to your `deps.edn`:
 
 ```clojure
-{:deps {com.github.jramosg/color-tools {:mvn/version "1.4.0"}}}
+{:deps {com.github.jramosg/color-tools {:mvn/version "1.5.0"}}}
 ```
 
 Or for Leiningen, add to your `project.clj`:
 
 ```clojure
-[com.github.jramosg/color-tools "1.4.0"]
+[com.github.jramosg/color-tools "1.5.0"]
 ```
 
 ## Quick Start
