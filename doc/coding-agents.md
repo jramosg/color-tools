@@ -34,6 +34,9 @@ fractional result through interpolation and convert once at the CSS boundary:
 ;=> ["#000000" "#808080" "#ffffff"]
 ```
 
+From the CLI, use `help COMMAND` for accepted inputs and flags. The
+[CLI reference](cli.md#library-coverage) maps library functions to commands.
+
 ## Verify a chip label
 
 Read the computed CSS color of the label and its background after theme
@@ -56,12 +59,11 @@ See [WCAG contrast minimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast
 ```
 
 The first green reaches 4.46:1. The second reaches 7.09:1.
-See [palette selection](https://github.com/jramosg/color-tools/issues/104)
-for the dedicated helper. With the
-[CLI checkout](https://github.com/jramosg/color-tools/tree/cli#readme),
-run these commands from its root:
+Use `most-readable` to automate the palette search. From a CLI checkout,
+run the selection and check the same two pairs independently:
 
 ```sh
+bin/color-tools most-readable '#175a31' '#0b3820' --on '#84cf96' --prefer first
 bin/color-tools contrast '#175a31' '#84cf96' --level aa --json
 # exit 1, pass is false
 bin/color-tools contrast '#0b3820' '#84cf96' --level aa --json
