@@ -783,6 +783,11 @@
         (doseq [word ["help" "completions" "to" "dark-selector" "oklch"
                       "split-complementary" "aa-large" "delta-e" "vibrant"]]
           (is (str/includes? script word) word)))))
+  (testing "fish completes global options before a command"
+    (is (str/includes?
+         (out "completions" "fish")
+         (str "-n 'not __color_tools_command >/dev/null; or contains -- "
+              "(__color_tools_command) help' -l to -s t"))))
   (testing "the scripts say which shell they are for"
     (is (str/starts-with? (out "completions" "bash") "# bash completion"))
     (is (str/starts-with? (out "completions" "zsh") "#compdef color-tools"))

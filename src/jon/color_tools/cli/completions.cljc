@@ -162,10 +162,16 @@
                " -a " (fish-quote (words xs)) "\n")))
        (str/join
         (for [[names options] (contexts spec)
-              :let [condition (if (= [""] names)
-                                "not __color_tools_command >/dev/null"
-                                (str "contains -- (__color_tools_command) "
-                                     (words names)))]
+              :let [named (remove empty? names)
+                    condition
+                    (str/join
+                     "; or "
+                     (cond-> []
+                       (some empty? names)
+                       (conj "not __color_tools_command >/dev/null")
+                       (seq named)
+                       (conj (str "contains -- (__color_tools_command) "
+                                  (words named)))))]
               {:keys [long short arg choices doc]} options]
           (str "complete -c color-tools -n " (fish-quote condition)
                " -l " (subs long 2)
