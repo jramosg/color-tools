@@ -61,6 +61,8 @@
     ["convert"] "missing COLOR\nUsage: color-tools convert COLOR..."
     ["convert" "nope"] "invalid color \"nope\": not a color\nAccepted colors:"
     ["names" "extra"] "unexpected argument \"extra\""
+    ["names" "-"] "unexpected argument \"-\"\nUsage: color-tools names"
+    ["lighten" "#fff" "0.1" "-"] "unexpected argument \"-\""
     ["convert" "#fff" "--bogus"] "unknown option --bogus\n"
     ["convert" "#fff" "-x"] "unknown option -x\n"
     ["similar" "red" "red" "--threshold" "-1"] "--threshold must be at least 0"

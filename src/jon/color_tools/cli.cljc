@@ -440,6 +440,12 @@
       (next dashes)
       (throw (parse/usage-error "only one argument can be - (stdin)"))
 
+      ;; Checked before reading stdin, which could wait on a terminal.
+      (and (<= fixed-count (first dashes))
+           (not-any? :rest? (:params command)))
+      (throw (parse/usage-error "unexpected argument \"-\""
+                                (usage-line command)))
+
       :else
       (let [i (first dashes)
             lines (stdin-entries! stdin)
