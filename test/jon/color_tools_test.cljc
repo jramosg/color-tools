@@ -480,6 +480,47 @@
     (is (= [32 122 182]
            (sut/find-accessible-color "#ffffff" (sut/color "#3498db")))))
 
+  (testing "find-accessible-color matches reference sort-by order across edge cases"
+    (let [reference-find
+          (fn [bg target level]
+            (if (sut/accessible? bg target level)
+              (if (string? target) (sut/->hex target) (sut/->rgb target))
+              (let [[h s l] (sut/rgb->hsl (sut/->rgb target) {:full-precision? true})]
+                (->> (range 0 101)
+                     (sort-by #(Math/abs (double (- % l))))
+                     (map #(if (string? target)
+                             (sut/hsl->hex [h s %])
+                             (sut/hsl->rgb [h s %])))
+                     (filter #(sut/accessible? bg % level))
+                     first))))]
+      (doseq [bg ["#ffffff" "#000000" "#808080" "#616161" "#3498db"
+                  [45 90 103] [128 128 128]]
+              target ["#000000" "#ffffff" "#636363" "#3498db" "#e74c3c"
+                      "rgb(127, 127, 127)"
+                      [0 0 0] [255 255 255] [10 136 184] [127 127 127]
+                      [128 128 128] [128.775 128.775 128.775]
+                      (sut/color "#777777")]
+              level [:aa :aa-large :aaa]]
+        (is (= (reference-find bg target level)
+               (sut/find-accessible-color bg target level))
+            (pr-str [bg target level])))))
+
+  (testing "find-accessible-color hoists background luminance and skips hsl->hex"
+    (let [orig-luminance sut/luminance
+          bg "#ffffff"
+          bg-lum-calls (atom 0)
+          hsl->hex-calls (atom 0)]
+      (with-redefs [sut/luminance (fn [c]
+                                    (when (= c bg)
+                                      (swap! bg-lum-calls inc))
+                                    (orig-luminance c))
+                    sut/hsl->hex (fn [& _]
+                                   (swap! hsl->hex-calls inc)
+                                   (throw (ex-info "hsl->hex should not be called" {})))]
+        (is (= "#207ab6" (sut/find-accessible-color bg "#3498db" :aa)))
+        (is (= 1 @bg-lum-calls))
+        (is (zero? @hsl->hex-calls)))))
+
   (testing "get-contrast-text takes a level"
     (testing "the default is :aa, as for accessible?"
       (doseq [bg ["#3498db" "#e74c3c" "#808080" "#ffffff" "#000000"]]

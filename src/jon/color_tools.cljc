@@ -850,15 +850,17 @@
                      rgb)]
     (+ (* 0.2126 r) (* 0.7152 g) (* 0.0722 b))))
 
+(defn- contrast-ratio-from-luminances
+  "WCAG contrast ratio from two precomputed relative luminances."
+  [lum1 lum2]
+  (/ (+ (max lum1 lum2) 0.05)
+     (+ (min lum1 lum2) 0.05)))
+
 (defn- raw-contrast-ratio
   "WCAG contrast ratio between two colors, without rounding. Threshold checks
    use this value: a ratio of 4.4999 does not meet 4.5."
   [color1 color2]
-  (let [lum1 (luminance color1)
-        lum2 (luminance color2)
-        lighter (max lum1 lum2)
-        darker (min lum1 lum2)]
-    (/ (+ lighter 0.05) (+ darker 0.05))))
+  (contrast-ratio-from-luminances (luminance color1) (luminance color2)))
 
 (defn contrast-ratio
   "Calculate the WCAG contrast ratio between two colors, from 1 to 21.
@@ -934,22 +936,35 @@
    (find-accessible-color background target-color :aa))
   ([background target-color level]
    (let [threshold (contrast-threshold level)
-         passes? #(>= (raw-contrast-ratio background %) threshold)
-         [h s l] (hsl-coords target-color)
-         variant (fn [lightness]
-                   (if (string? target-color)
-                     (hsl->hex [h s lightness])
-                     (hsl->rgb [h s lightness])))]
-     (if (passes? target-color)
+         bg-lum (luminance background)
+         target-rgb (->rgb target-color)
+         target-lum (luminance target-rgb)
+         string-input? (string? target-color)]
+     (if (>= (contrast-ratio-from-luminances bg-lum target-lum) threshold)
        ;; Keep a passing target unchanged instead of searching the grid.
-       (if (string? target-color)
-         (->hex target-color)
-         (->rgb target-color))
-       (->> (range 0 101)
-            (sort-by #(Math/abs (double (- % l))))
-            (map variant)
-            (filter passes?)
-            first)))))
+       (if string-input?
+         (rgb->hex target-rgb)
+         target-rgb)
+       (let [[h s l] (rgb->hsl-coords target-rgb)
+             target-l (double l)
+             start-lo (long (Math/floor target-l))]
+         (loop [lo start-lo
+                hi (inc start-lo)]
+           (when (or (>= lo 0) (<= hi 100))
+             (let [pick-lo? (and (>= lo 0)
+                                 (or (> hi 100)
+                                     (<= (- target-l (double lo))
+                                         (- (double hi) target-l))))
+                   cand-l (if pick-lo? lo hi)
+                   cand-rgb (hsl->rgb [h s cand-l])]
+               (if (>= (contrast-ratio-from-luminances bg-lum (luminance cand-rgb))
+                       threshold)
+                 (if string-input?
+                   (rgb->hex cand-rgb)
+                   cand-rgb)
+                 (if pick-lo?
+                   (recur (dec lo) hi)
+                   (recur lo (inc hi))))))))))))
 
 (defn get-contrast-text
   "Pick black or white text for a background. Returns a hex string.
