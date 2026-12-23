@@ -449,10 +449,10 @@
   (-> css-str
       str/trim
       str/lower-case
-      (str/replace #"\s*,\s*" ",")  ; normalize comma separators
-      (str/replace #"\s+" " ")      ; normalize spaces
-      (str/replace #"\(\s*" "(")    ; remove space after opening paren
-      (str/replace #"\s*\)" ")")))  ; remove space before closing paren
+      (str/replace #"\s+" " ")     ; collapse whitespace runs first
+      (str/replace #" ?, ?" ",")   ; normalize comma separators
+      (str/replace #"\( ?" "(")    ; remove space after opening paren
+      (str/replace #" ?\)" ")")))  ; remove space before closing paren
 
 (defn parse-css-color-components
   "Parse CSS rgb() or rgba() string into color component vector.

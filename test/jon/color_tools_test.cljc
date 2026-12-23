@@ -2465,3 +2465,34 @@
         c  (sut/color 10 20 30)]
     (is (identical? ok (sut/->oklab-space ok)))
     (is (identical? c (sut/->rgb-space c)))))
+
+(defn- now-ms []
+  #?(:clj (/ (System/nanoTime) 1e6)
+     :cljs (.now js/Date)))
+
+(deftest normalize-css-color-string-regression-test
+  (testing "normal formatting variations"
+    (is (= "rgb(1,2,3)" (sut/normalize-css-color-string "  RGB( 1 , 2 , 3 )  ")))
+    (is (= "rgb(1 2 3)" (sut/normalize-css-color-string "rgb(  1   2\t\n3  )")))
+    (is (= "rgb(1 2,3)" (sut/normalize-css-color-string "rgb( 1  2 , 3 )")))
+    (is (= "rgba(1,2,3,0.5)" (sut/normalize-css-color-string "RGBA( 1 , 2 , 3 , 0.5 )")))
+    (is (= "rgba(1 2,3,0.5)" (sut/normalize-css-color-string "rgba(1   2 , 3 , 0.5)"))))
+  (testing "large whitespace-padded inputs complete in linear time"
+    (let [spaces (apply str (repeat 20000 " "))
+          rgb-input (str "rgb(1" spaces "2,3)")
+          rgba-input (str "rgba(1" spaces "2,3,0.5)")
+          t0 (now-ms)
+          norm-rgb (sut/normalize-css-color-string rgb-input)
+          parsed-rgb (sut/color rgb-input)
+          parsed-rgba (sut/color rgba-input)
+          elapsed-ms (- (now-ms) t0)]
+      (is (= "rgb(1 2,3)" norm-rgb))
+      (is (= 1 (:r parsed-rgb)))
+      (is (= 2 (:g parsed-rgb)))
+      (is (= 3 (:b parsed-rgb)))
+      (is (= 1 (:r parsed-rgba)))
+      (is (= 2 (:g parsed-rgba)))
+      (is (= 3 (:b parsed-rgba)))
+      (is (= 0.5 (:a parsed-rgba)))
+      (is (< elapsed-ms 1000)
+          (str "Expected linear-time parsing under 1000 ms, took " elapsed-ms " ms")))))

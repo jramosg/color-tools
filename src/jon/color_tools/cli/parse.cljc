@@ -104,7 +104,12 @@
 (defn parse-kelvin
   "Parse a color temperature from 1000 to 40000, with or without a k."
   [label s]
-  (let [n (finite-number (str/replace (str/trim s) #"(?i)\s*k$" ""))]
+  (let [trimmed (str/trim s)
+        num-str (if (or (str/ends-with? trimmed "k")
+                        (str/ends-with? trimmed "K"))
+                  (str/trimr (subs trimmed 0 (dec (count trimmed))))
+                  trimmed)
+        n (finite-number num-str)]
     (if (some-> n kelvin-range?)
       n
       (throw (usage-error
