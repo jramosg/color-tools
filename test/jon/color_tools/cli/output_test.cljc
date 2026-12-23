@@ -1,5 +1,6 @@
 (ns jon.color-tools.cli.output-test
   (:require
+   #?(:clj [clojure.edn :as reader] :cljs [cljs.reader :as reader])
    [clojure.string :as str]
    [clojure.test :refer [are deftest is testing]]
    [jon.color-tools :as ct]
@@ -168,3 +169,30 @@
                               (out/shown (ct/color "#fff") :oklch))
                    {:format :css :precision 2})
                   ":root"))))
+
+(deftest control-char-sanitization-test
+  (testing "escape-control-chars neutralizes C0, DEL, and C1 while keeping UTF-8"
+    (is (= "\\u0000\\u0009\\u000a\\u000d\\u001b[31m\\u001f\\u007f\\u0080\\u009b31m\\u009f"
+           (out/escape-control-chars
+            "\u0000\t\n\r\u001b[31m\u001f\u007f\u0080\u009b31m\u009f")))
+    (is (= "café 色 🎨 #3498db"
+           (out/escape-control-chars "café 色 🎨 #3498db"))))
+  (testing "text escapes untrusted strings but preserves intentional ANSI swatches"
+    (let [resolved (out/resolve (array-map :input "\u001b[31mMARKER\u001b[0m"
+                                           :color blue)
+                                {:format :text})
+          plain-out (out/text resolved nil)
+          ansi-out (out/text resolved :truecolor)]
+      (is (not (str/includes? plain-out "\u001b")))
+      (is (str/includes? plain-out "\\u001b[31mMARKER\\u001b[0m"))
+      (is (str/includes? ansi-out "\\u001b[31mMARKER\\u001b[0m"))
+      (is (str/includes? ansi-out "\u001b[48;2;52;152;219m  \u001b[0m #3498db"))))
+  (testing "edn escapes control characters and stays readable by EDN readers"
+    (let [evil "\u0000\u001b[31mMARKER\u001b[0m\r\n\t\u007f\u0080\u009b31m\u009f café"
+          data {:input evil :items [evil]}
+          rendered (out/edn data)]
+      (is (not (str/includes? rendered "\u001b")))
+      (is (not (str/includes? rendered "\r")))
+      (is (not (str/includes? rendered "\u007f")))
+      (is (not (str/includes? rendered "\u009b")))
+      (is (= data (reader/read-string rendered))))))
