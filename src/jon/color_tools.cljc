@@ -1460,6 +1460,55 @@
 ;; Color Interpolation
 ;; =============================================================================
 
+(defn- stop->working-coords
+  [color color-space]
+  (case color-space
+    :hsl (rgb->hsl-coords (->rgb color))
+    :hsv (rgb->hsv-coords (->rgb color))
+    :rgb (->rgb color)))
+
+(defn- interpolation-formatter
+  [colors]
+  (cond
+    (every? color? colors) (fn [result] (color-from-rgb (mapv round-coord result)))
+    (every? string? colors) (fn [result] (rgb->hex (mapv round-coord result)))
+    :else identity))
+
+(defn- interpolate-coords
+  [c1 c2 segment-pos color-space]
+  (let [[a1 b1 d1] c1
+        [a2 b2 d2] c2
+        interpolated (if (#{:hsl :hsv} color-space)
+                       (let [diff (- a2 a1)
+                             diff (cond
+                                    (> diff 180) (- diff 360)
+                                    (< diff -180) (+ diff 360)
+                                    :else diff)
+                             h-interp (mod (+ a1 (* diff segment-pos)) 360)]
+                         [h-interp
+                          (+ b1 (* (- b2 b1) segment-pos))
+                          (+ d1 (* (- d2 d1) segment-pos))])
+                       [(+ a1 (* (- a2 a1) segment-pos))
+                        (+ b1 (* (- b2 b1) segment-pos))
+                        (+ d1 (* (- d2 d1) segment-pos))])]
+    ;; These spaces stay in sRGB; clamp floating-point boundary noise.
+    (clamp-rgb
+     (case color-space
+       :hsl (hsl->rgb-coords interpolated)
+       :hsv (hsv->rgb-coords interpolated)
+       :rgb interpolated))))
+
+(defn- interpolate-prepared
+  [prepared-stops color-space format-fn position]
+  (let [position (inexact position)
+        n (count prepared-stops)
+        segment-size (/ 1.0 (dec n))
+        segment-idx (min (dec n) (int (/ position segment-size)))
+        segment-pos (/ (- position (* segment-idx segment-size)) segment-size)
+        c1 (nth prepared-stops segment-idx)
+        c2 (nth prepared-stops (min (inc segment-idx) (dec n)))]
+    (format-fn (interpolate-coords c1 c2 segment-pos color-space))))
+
 (defn interpolate
   "Interpolate between multiple colors at given position (0-1).
    Can use different color spaces: :rgb (default), :hsl, or :hsv.
@@ -1477,60 +1526,29 @@
          segment-size (/ 1.0 (dec n))
          segment-idx (min (dec n) (int (/ position segment-size)))
          segment-pos (/ (- position (* segment-idx segment-size)) segment-size)
-         color1 (nth colors segment-idx)
-         color2 (nth colors (min (inc segment-idx) (dec n)))
-
-         ;; Convert to working color space
-         [c1 c2] (case color-space
-                   :hsl [(rgb->hsl-coords (->rgb color1))
-                         (rgb->hsl-coords (->rgb color2))]
-                   :hsv [(rgb->hsv-coords (->rgb color1))
-                         (rgb->hsv-coords (->rgb color2))]
-                   :rgb [(->rgb color1) (->rgb color2)])
-
-         ;; Interpolate each component
-         interpolated (mapv (fn [v1 v2]
-                              (+ v1 (* (- v2 v1) segment-pos)))
-                            c1 c2)
-
-         ;; Handle hue interpolation specially (shortest path around circle)
-         interpolated (if (#{:hsl :hsv} color-space)
-                        (let [[h1] c1
-                              [h2] c2
-                              ;; Find shortest hue path
-                              diff (- h2 h1)
-                              diff (cond
-                                     (> diff 180) (- diff 360)
-                                     (< diff -180) (+ diff 360)
-                                     :else diff)
-                              h-interp (mod (+ h1 (* diff segment-pos)) 360)]
-                          [h-interp
-                           (nth interpolated 1)
-                           (nth interpolated 2)])
-                        interpolated)
-
-         ;; Convert back to original format
-         ;; These spaces stay in sRGB; clamp floating-point boundary noise.
-         result (clamp-rgb
-                 (case color-space
-                   :hsl (hsl->rgb-coords interpolated)
-                   :hsv (hsv->rgb-coords interpolated)
-                   :rgb interpolated))]
-
-     (cond
-       (every? color? colors) (color-from-rgb (mapv round-coord result))
-       (every? string? colors) (rgb->hex (mapv round-coord result))
-       :else result))))
+         c1 (stop->working-coords (nth colors segment-idx) color-space)
+         c2 (stop->working-coords (nth colors (min (inc segment-idx) (dec n))) color-space)
+         format-fn (interpolation-formatter colors)]
+     (format-fn (interpolate-coords c1 c2 segment-pos color-space)))))
 
 (defn gradient
   "Generate a gradient with n steps between colors"
   ([colors steps] (gradient colors steps :rgb))
   ([colors steps color-space]
-   (let [color-space (or color-space :rgb)]
-     (if (= steps 1)
-       (take 1 colors)
+   (cond
+     (<= steps 0) ()
+     (= steps 1) (take 1 colors)
+     :else
+     (let [color-space (or color-space :rgb)
+           _ (when (< (count colors) 2)
+               (throw (ex-info "Need at least 2 colors to interpolate"
+                               {:colors colors})))
+           prepared-stops (mapv #(stop->working-coords % color-space) colors)
+           format-fn (interpolation-formatter colors)
+           denom (dec steps)]
        (for [i (range steps)]
-         (interpolate colors (/ i (dec steps)) color-space))))))
+         (interpolate-prepared prepared-stops color-space format-fn
+                               (inexact (/ i denom))))))))
 
 ;; =============================================================================
 ;; Perceptual Color Difference (Delta E)

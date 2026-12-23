@@ -1536,7 +1536,43 @@
   (testing "Gradient with different color spaces"
     (is (= 10 (count (sut/gradient ["#ff0000" "#0000ff"] 10 :rgb))))
     (is (= 10 (count (sut/gradient ["#ff0000" "#0000ff"] 10 :hsl))))
-    (is (= 10 (count (sut/gradient ["#ff0000" "#0000ff"] 10 :hsv))))))
+    (is (= 10 (count (sut/gradient ["#ff0000" "#0000ff"] 10 :hsv)))))
+
+  (testing "Gradient matches interpolate across spaces, stop formats, and collections"
+    (let [hex-stops ["#ff0000" "#ff00ff" "#00ff80" "#0000ff"]
+          rgb-stops [[255 0 0] [255 0 255] [0 255 128] [0 0 255]]
+          color-stops (mapv sut/color hex-stops)
+          mixed-stops ["#ff0000" [0 255 128] (sut/color "#0000ff")]]
+      (doseq [stops [hex-stops
+                     (apply list hex-stops)
+                     (map identity hex-stops)
+                     rgb-stops
+                     color-stops
+                     mixed-stops]
+              space [nil :rgb :hsl :hsv]
+              steps [2 5 11]]
+        (let [actual (vec (sut/gradient stops steps space))
+              expected (mapv #(sut/interpolate stops (/ % (dec steps)) space)
+                             (range steps))]
+          (is (= expected actual)
+              (pr-str {:stops stops :space space :steps steps}))))))
+
+  (testing "Gradient edge cases for steps and stop count"
+    (is (empty? (sut/gradient ["#ff0000"] 0)))
+    (is (empty? (sut/gradient [] 0)))
+    (is (empty? (sut/gradient ["#ff0000"] -3)))
+    (is (= ["#ff0000"] (vec (sut/gradient ["#ff0000"] 1))))
+    (is (empty? (sut/gradient [] 1)))
+    (doseq [bad-stops [[] ["#ff0000"]]]
+      (is (= {:colors bad-stops}
+             (ex-data-of #(sut/gradient bad-stops 2 :rgb))))
+      (is (= {:colors bad-stops}
+             (ex-data-of #(sut/gradient bad-stops 5 :hsl))))))
+
+  (testing "Gradient returns a lazy sequence"
+    (let [g (sut/gradient ["#ff0000" "#0000ff"] 50000 :rgb)]
+      (is (= "#ff0000" (first g)))
+      (is (= 5 (count (take 5 g)))))))
 
 (deftest single-step-palette-test
   (testing "One-step gradients return the first stop"
