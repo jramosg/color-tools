@@ -576,6 +576,79 @@
            (sut/most-readable bg [[118.91 118.91 118.91]
                                   [118.9 118.9 118.9]])))))
 
+(deftest luminance-hoisting-test
+  (testing "White and black luminance match hoisted constants"
+    (is (= 1.0 (sut/luminance "#ffffff")))
+    (is (= 0.0 (sut/luminance "#000000"))))
+
+  (testing "get-contrast-text evaluates luminance only once for the background"
+    (let [calls (atom [])
+          orig sut/luminance]
+      (with-redefs [sut/luminance (fn [c]
+                                    (swap! calls conj c)
+                                    (orig c))]
+        (is (= "#000000" (sut/get-contrast-text "#3498db")))
+        (is (= ["#3498db"] @calls)))))
+
+  (testing "most-readable evaluates background luminance only once"
+    (let [bg "#3498db"
+          candidates ["#eeeeee" "#dddddd" "#111111" "#000000"]
+          orig sut/luminance]
+      (testing ":best branch"
+        (let [calls (atom [])]
+          (with-redefs [sut/luminance (fn [c]
+                                        (swap! calls conj c)
+                                        (orig c))]
+            (is (= "#000000" (sut/most-readable bg candidates)))
+            (is (= 1 (count (filter #(= bg %) @calls))))
+            (is (= (inc (count candidates)) (count @calls))))))
+
+      (testing ":first branch"
+        (let [calls (atom [])]
+          (with-redefs [sut/luminance (fn [c]
+                                        (swap! calls conj c)
+                                        (orig c))]
+            (is (= "#111111"
+                   (sut/most-readable bg candidates {:level :aa :prefer :first})))
+            (is (= 1 (count (filter #(= bg %) @calls)))))))
+
+      (testing "empty candidates returns nil without computing background luminance"
+        (let [calls (atom [])]
+          (with-redefs [sut/luminance (fn [c]
+                                        (swap! calls conj c)
+                                        (orig c))]
+            (is (nil? (sut/most-readable bg [])))
+            (is (empty? @calls)))))
+
+      (testing "invalid options throw before computing background luminance"
+        (let [calls (atom [])]
+          (with-redefs [sut/luminance (fn [c]
+                                        (swap! calls conj c)
+                                        (orig c))]
+            (is (thrown-with-msg? #?(:clj clojure.lang.ExceptionInfo
+                                     :cljs ExceptionInfo)
+                                  #"Unknown contrast method"
+                                  (sut/most-readable bg candidates {:method :apca})))
+            (is (thrown-with-msg? #?(:clj clojure.lang.ExceptionInfo
+                                     :cljs ExceptionInfo)
+                                  #"Unknown WCAG level"
+                                  (sut/most-readable bg candidates {:level :invalid})))
+            (is (thrown-with-msg? #?(:clj clojure.lang.ExceptionInfo
+                                     :cljs ExceptionInfo)
+                                  #"Unknown candidate preference"
+                                  (sut/most-readable bg candidates {:prefer :last})))
+            (is (empty? @calls)))))))
+
+  (testing "find-accessible-color evaluates background luminance only once"
+    (let [bg "#ffffff"
+          calls (atom [])
+          orig sut/luminance]
+      (with-redefs [sut/luminance (fn [c]
+                                    (swap! calls conj c)
+                                    (orig c))]
+        (is (= "#207ab6" (sut/find-accessible-color bg "#3498db" :aa)))
+        (is (= 1 (count (filter #(= bg %) @calls))))))))
+
 (deftest test-color-harmony
   (testing "Complementary color"
     (let [red "#ff0000"
