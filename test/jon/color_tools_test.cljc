@@ -2,7 +2,8 @@
 ;; SPDX-License-Identifier: EPL-1.0
 
 (ns jon.color-tools-test
-  (:require [clojure.test :refer [deftest is testing are]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing are]]
             [jon.color-tools :as sut])) ; system under test
 
 (deftest test-rgb->hsv
@@ -959,7 +960,24 @@
   (testing "Hex to color name approximation"
     (let [red-name (sut/hex->name "#ff0000")]
       (is (string? red-name))
-      (is (= "red" red-name)))))
+      (is (= "red" red-name)))
+    (doseq [[expected-name hex] sut/color-names]
+      (is (= expected-name (sut/hex->name hex)))
+      (is (= expected-name (sut/hex->name (str/upper-case hex)))))
+    (is (= "red" (sut/hex->name "#f00"))))
+
+  (testing "hex->name preserves tie-breaking order for equidistant colors"
+    (doseq [[hex rgb] [["#400000" [64 0 0]]
+                       ["#004000" [0 64 0]]
+                       ["#404040" [64 64 64]]]]
+      (let [expected (ffirst (sort-by (fn [[_ h]] (sut/color-distance rgb h))
+                                      sut/color-names))]
+        (is (= expected (sut/hex->name hex))))))
+
+  (testing "hex->name rejects invalid hex strings"
+    (doseq [bad ["not-a-hex" "#12345" "#gggggg" nil 123]]
+      (is (thrown? #?(:clj AssertionError :cljs :default)
+                   (sut/hex->name bad))))))
 
 (deftest test-color-to-name
   (testing "->name function with Color records"
@@ -996,6 +1014,31 @@
     (is (= "blue" (sut/->name "#0011ff")))    ; Very close to blue
     (is (= "white" (sut/->name [250 250 250]))) ; Very close to white
     (is (= "black" (sut/->name [10 10 10]))))   ; Very close to black
+
+  (testing "->name matches hex->name across input representations and ties"
+    (doseq [[r g b] [[255 0 0] [0 128 0] [64 0 0] [0 64 0] [64 64 64]
+                     [12 200 180] [240 160 30] [120 40 90]]]
+      (let [hex (sut/rgb->hex [r g b])
+            expected (ffirst (sort-by (fn [[_ h]] (sut/color-distance [r g b] h))
+                                      sut/color-names))]
+        (is (= expected (sut/hex->name hex)))
+        (is (= expected (sut/->name hex)))
+        (is (= expected (sut/->name [r g b])))
+        (is (= expected (sut/->name [r g b 0.5])))
+        (is (= expected (sut/->name (sut/color r g b)))))))
+
+  (testing "->name compares fractional RGB channels without hex rounding"
+    (is (= "black" (sut/->name [63.9 0 0])))
+    (is (= "maroon" (sut/->name [64.1 0 0])))
+    (is (= "black" (sut/->name (sut/color [63.9 0 0] {:full-precision? true}))))
+    (is (= "maroon" (sut/->name (sut/color [64.1 0 0] {:full-precision? true})))))
+
+  (testing "->name rejects invalid inputs"
+    (doseq [bad ["not-a-color" 123 nil]]
+      (is (thrown? #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo)
+                   (sut/->name bad))))
+    (is (thrown? #?(:clj AssertionError :cljs :default)
+                 (sut/->name [300 0 0]))))
 
   (testing "->name function returns strings"
     (is (string? (sut/->name "#ff0000")))
