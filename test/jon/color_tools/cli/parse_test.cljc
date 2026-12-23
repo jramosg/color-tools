@@ -133,9 +133,18 @@
     (is (usage-error? #(parse/parse-number "N" 0 "-1"))))
   (testing "integers"
     (is (= 5 (parse/parse-integer "COUNT" 1 nil "5")))
+    (is (= 1 (parse/parse-integer "COUNT" 1 10 "1")))
+    (is (= 10 (parse/parse-integer "COUNT" 1 10 "10")))
     (is (usage-error? #(parse/parse-integer "COUNT" 1 nil "0")))
+    (is (usage-error? #(parse/parse-integer "COUNT" 1 10 "0")))
+    (is (usage-error? #(parse/parse-integer "COUNT" 1 10 "-1")))
     (is (usage-error? #(parse/parse-integer "COUNT" 1 10 "11")))
-    (is (usage-error? #(parse/parse-integer "COUNT" 1 nil "2.5"))))
+    (is (usage-error? #(parse/parse-integer "COUNT" 1 nil "2.5")))
+    (let [e (try (parse/parse-integer "--count" 1 10 "11")
+                 (catch #?(:clj Exception :cljs :default) e e))]
+      (is (parse/usage-error? e))
+      (is (= "--count must be a whole number from 1 to 10, got \"11\""
+             (ex-message e)))))
   (testing "kelvin"
     (is (= 6500.0 (parse/parse-kelvin "KELVIN" "6500")))
     (is (= 2700.0 (parse/parse-kelvin "KELVIN" "2700K")))

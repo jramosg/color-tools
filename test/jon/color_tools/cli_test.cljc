@@ -426,7 +426,8 @@
       ["palette"] "missing COLOR\nOnly --type random works without a color."
       ["palette" "#fff" "--type" "nope"] "--type must be one of complementary"
       ["palette" "#fff" "--type" "monochromatic" "-n" "0"]
-      "--count must be a whole number of at least 1")))
+      (str "--count must be a whole number from 1 to "
+           cli/max-generated-colors))))
 
 (deftest random-test
   (is (ct/valid-hex? (str/trim (out "random"))))
@@ -458,7 +459,8 @@
       (str "expected at least 2 COLOR arguments\n"
            "Usage: color-tools gradient COLOR COLOR...")
       ["gradient" "red" "blue" "--steps" "0"]
-      "--steps must be a whole number of at least 1"
+      (str "--steps must be a whole number from 1 to "
+           cli/max-generated-colors)
       ["gradient" "red" "blue" "--space" "lab"]
       "--space must be one of rgb, hsl, hsv")))
 
@@ -978,3 +980,39 @@
            (reader/read-string
             (out "gradient" "rgba(0.25,1.5,2.75,0.5)" "white"
                  "--steps" "1" "--to" "rgba" "--json"))))))
+
+(deftest count-and-steps-bounds-test
+  (let [limit cli/max-generated-colors
+        over (str (inc limit))
+        huge "5000000"
+        count-msg (str "--count must be a whole number from 1 to " limit)
+        steps-msg (str "--steps must be a whole number from 1 to " limit)]
+    (testing "values above the upper bound fail immediately with exit code 2"
+      (doseq [bad [over huge "0" "-1"]]
+        (doseq [args [["tints" "#3498db" "--count" bad]
+                      ["shades" "#3498db" "-n" bad]
+                      ["tones" "#3498db" "--count" bad]
+                      ["palette" "#3498db" "--type" "analogous" "--count" bad]
+                      ["palette" "#3498db" "--count" bad]
+                      ["random" "--count" bad]]]
+          (let [{:keys [exit out err]} (apply run args)]
+            (is (= [2 ""] [exit out]) (pr-str args))
+            (is (str/starts-with? err (str "color-tools: " count-msg))
+                (pr-str [args err]))))
+        (let [args ["gradient" "#ff0000" "#0000ff" "--steps" bad]
+              {:keys [exit out err]} (apply run args)]
+          (is (= [2 ""] [exit out]) (pr-str args))
+          (is (str/starts-with? err (str "color-tools: " steps-msg))
+              (pr-str [args err])))))
+    (testing "values at the lower and upper bounds succeed"
+      (doseq [n [1 limit]
+              :let [s (str n)]]
+        (is (= n (count (lines "tints" "#3498db" "--count" s))))
+        (is (= n (count (lines "shades" "#3498db" "-n" s))))
+        (is (= n (count (lines "tones" "#3498db" "--count" s))))
+        (is (= n (count (lines "palette" "#3498db" "--type" "monochromatic"
+                               "--count" s))))
+        (is (= n (count (lines "random" "--count" s))))
+        (is (= n (count (lines "gradient" "#ff0000" "#0000ff" "--steps" s)))))
+      (let [{:keys [exit err]} (run "palette" "#3498db" "--count" (str limit))]
+        (is (= [0 ""] [exit err]))))))

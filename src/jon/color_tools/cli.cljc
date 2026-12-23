@@ -20,6 +20,10 @@
 (def exit-check-failed 1)
 (def exit-usage 2)
 
+(def max-generated-colors
+  "Maximum number of colors a CLI command may generate via --count or --steps."
+  10000)
+
 ;; =============================================================================
 ;; Options
 ;; =============================================================================
@@ -57,8 +61,8 @@
     :complete [:light :dark :both :multiply :screen :overlay :alpha]
     :doc "Mode"}
    {:id :count :long "--count" :short "-n" :arg "N"
-    :parse #(parse/parse-integer "--count" 1 nil %)
-    :doc "How many colors to generate"}
+    :parse #(parse/parse-integer "--count" 1 max-generated-colors %)
+    :doc (str "How many colors to generate, from 1 to " max-generated-colors)}
    {:id :type :long "--type" :arg "TYPE"
     :choices commands/palette-types
     :doc "Palette type"}
@@ -66,8 +70,9 @@
     :parse #(parse/parse-number "--angle" %)
     :doc "Hue step in degrees (default 30)"}
    {:id :steps :long "--steps" :arg "N"
-    :parse #(parse/parse-integer "--steps" 1 nil %)
-    :doc "How many colors in the gradient, at least 1 (default 5)"}
+    :parse #(parse/parse-integer "--steps" 1 max-generated-colors %)
+    :doc (str "How many colors in the gradient, 1 to "
+              max-generated-colors " (default 5)")}
    {:id :space :long "--space" :arg "SPACE"
     :choices [:rgb :hsl :hsv]
     :doc "Interpolate in rgb (default), hsl or hsv"}
