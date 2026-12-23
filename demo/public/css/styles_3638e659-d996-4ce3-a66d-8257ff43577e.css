@@ -5,6 +5,8 @@
    62% for headlines. Mono is kept for colour values, which are code. */
 
 :root {
+  color-scheme: dark;
+
   --bg-base: #0b1721;
   --bg-raised: #112230;
   --bg-surface: #172b3b;
@@ -45,11 +47,18 @@
   --ink-on-sand: #10212e;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --focus-ring: #e9c46a;
+  --focus-ring-halo: #0b1721;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
 }
 
 /* ---- Light theme (default) ---- */
 
 [data-theme="light"] {
+  color-scheme: light;
+
   --bg-base: #eff1ef;
   --bg-raised: #f8f9f8;
   --bg-surface: #e2e6e7;
@@ -72,6 +81,9 @@
   --border-accent: rgba(22, 59, 87, 0.35);
 
   --wall: #163b57;
+
+  --focus-ring: #163b57;
+  --focus-ring-halo: #f8f9f8;
 }
 
 [data-theme="light"] .alpha-swatch {
@@ -189,14 +201,32 @@ body::before {
   content: none;
 }
 
+/* ---- Focus visible ---- */
+
+:is(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex]:not([tabindex="-1"])
+):focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-halo);
+}
+
 /* ---- Skip link ---- */
 
 .skip-link {
+  --focus-ring: var(--sand);
+  --focus-ring-halo: var(--wall);
   position: absolute;
   top: -100%;
   left: 1rem;
-  background: var(--accent);
-  color: var(--bg-base);
+  background: var(--sand);
+  color: var(--ink-on-sand);
   padding: 0.5rem 1rem;
   border-radius: var(--radius-sm);
   font-weight: 600;
@@ -206,6 +236,9 @@ body::before {
 
 .skip-link:focus {
   top: 1rem;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-halo);
 }
 
 /* ---- Layout ---- */
@@ -225,6 +258,8 @@ main.container {
 /* ---- Header ---- */
 
 .header {
+  --focus-ring: var(--sand);
+  --focus-ring-halo: var(--wall);
   padding: clamp(2.5rem, 7vw, 5rem) 0 clamp(2.5rem, 6vw, 4rem);
   margin-bottom: 0;
   background: var(--wall);
@@ -484,7 +519,6 @@ main.container {
 .input-group select:hover,
 .input-group select:focus {
   border-color: var(--border-accent);
-  outline: none;
 }
 
 /* ---- Color Picker Section ---- */
@@ -621,15 +655,11 @@ main.container {
   font-size: 0.95rem;
   line-height: 1.5;
   padding: 0.85rem;
-  outline: none;
-  transition:
-    border-color 0.2s var(--ease-out),
-    box-shadow 0.2s var(--ease-out);
+  transition: border-color 0.2s var(--ease-out);
 }
 
 .converter-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-glow);
 }
 
 .converter-format-tabs {
@@ -1345,7 +1375,7 @@ main.container {
   display: grid;
   grid-template-columns: repeat(10, minmax(62px, 1fr));
   gap: 0.35rem;
-  overflow: hidden;
+  overflow: visible;
   margin-bottom: 0;
 }
 
@@ -1702,6 +1732,18 @@ main.container {
   color: var(--text-secondary);
 }
 
+.seo-reference a,
+.seo-reference a:visited {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+.seo-reference a:hover {
+  text-decoration-thickness: 2px;
+}
+
 .seo-reference__grid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
@@ -1859,6 +1901,8 @@ main.container {
 /* ---- Footer ---- */
 
 .footer {
+  --focus-ring: var(--sand);
+  --focus-ring-halo: var(--wall);
   border-top: 10px solid var(--sand);
   padding: 2.5rem 0 3rem;
   margin-top: 4rem;
