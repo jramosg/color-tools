@@ -150,6 +150,85 @@
   (is (not (sut/valid-css-rgba? "#ff0000")))             ; hex format
   (is (not (sut/valid-css-rgba? "red"))))                ; color name
 
+(deftest test-css-color-parsing-parity
+  (testing "Mixed case and whitespace variations"
+    (doseq [s ["rGb(255, 0, 128)"
+               "RgB( 255 , 0 , 128 )"
+               "RGB (255 0 128)"
+               "\t\nrGb(\t255,\n0,\r\n128 )\n"]]
+      (is (true? (sut/valid-css-rgb? s)) s)
+      (is (false? (sut/valid-css-rgba? s)) s)
+      (is (= [255 0 128] (sut/parse-css-color-components s)) s)
+      (is (= [255 0 128] (sut/parse-css-rgb s)) s)
+      (is (= [255 0 128 1.0] (sut/->rgba s)) s)
+      (is (= (sut/->color 255 0 128) (sut/color s)) s))
+    (doseq [s ["rGbA(255, 0, 128, 0.5)"
+               "RgBa( 255 , 0 , 128 , .5 )"
+               "RGBA (255 0 128 0.5)"
+               "\t\nrGbA(\t255,\n0,\r\n128,\t0.5 )\n"]]
+      (is (true? (sut/valid-css-rgba? s)) s)
+      (is (false? (sut/valid-css-rgb? s)) s)
+      (is (= [255 0 128 0.5] (sut/parse-css-color-components s)) s)
+      (is (= [255 0 128 0.5] (sut/parse-css-rgba s)) s)
+      (is (= [255 0 128 0.5] (sut/->rgba s)) s)
+      (is (= (sut/->color 255 0 128 0.5) (sut/color s)) s)))
+
+  (testing "Channel numeric types and formats"
+    (let [[r g b] (sut/parse-css-color-components "rgb(255, 0, 128)")]
+      (is (= [255 0 128] [r g b]))
+      #?(:clj (do
+                (is (instance? Long r))
+                (is (instance? Long g))
+                (is (instance? Long b)))))
+    (let [[r g b] (sut/parse-css-color-components "rgb(255., 1e2, .5)")]
+      (is (= [255.0 100.0 0.5] [r g b]))
+      #?(:clj (do
+                (is (instance? Double r))
+                (is (instance? Double g))
+                (is (instance? Double b)))))
+    (let [[r g b a] (sut/parse-css-color-components "rgba(255, 1E2, 254.5, 1)")]
+      (is (= [255 100.0 254.5 1.0] [r g b a]))
+      #?(:clj (do
+                (is (instance? Long r))
+                (is (instance? Double g))
+                (is (instance? Double b))
+                (is (instance? Double a))))))
+
+  (testing "Overflow and huge numeric tokens return nil without throwing"
+    (doseq [s ["rgb(9999999999999999999999999, 0, 0)"
+               "rgb(1e400, 0, 0)"
+               "rgba(9999999999999999999999999, 0, 0, 0.5)"
+               "rgba(1e400, 0, 0, 0.5)"
+               "rgba(255, 0, 0, 9999999999999999999999999)"
+               "rgba(255, 0, 0, 1e400)"]]
+      (is (nil? (sut/parse-css-color-components s)) s))
+    (is (false? (sut/valid-css-rgba? "rgba(255, 0, 0, 9999999999999999999999999)")))
+    (is (false? (sut/valid-css-rgba? "rgba(255, 0, 0, 1e400)"))))
+
+  (testing "Error messages and contracts for out-of-range and invalid CSS inputs"
+    (is (true? (sut/valid-css-rgb? "rgb(300,0,0)")))
+    (is (true? (sut/valid-css-rgba? "rgba(300,0,0,0.5)")))
+    (doseq [f [sut/parse-css-rgb sut/color sut/->rgba]]
+      (let [ex (try (f "rgb(300,0,0)") nil (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) e e))]
+        (is (some? ex))
+        (is (= "Invalid CSS RGB format" (ex-message ex)))
+        (is (= {:input "rgb(300,0,0)"} (ex-data ex)))))
+    (doseq [f [sut/parse-css-rgba sut/color sut/->rgba]]
+      (let [ex (try (f "rgba(300,0,0,0.5)") nil (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) e e))]
+        (is (some? ex))
+        (is (= "Invalid CSS RGBA format" (ex-message ex)))
+        (is (= {:input "rgba(300,0,0,0.5)"} (ex-data ex)))))
+    (doseq [s ["rgba(255,0,0,1.5)" "red" "not-a-color"]
+            f [sut/color sut/->rgba]]
+      (let [ex (try (f s) nil (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) e e))]
+        (is (some? ex) s)
+        (is (= "Invalid color string format" (ex-message ex)) s)
+        (is (= {:input s} (ex-data ex)) s))))
+
+  (testing "normalize-css-color-string public contract remains intact"
+    (is (= "rgb(255,0,0)" (sut/normalize-css-color-string "  RGB( 255 , 0 , 0 )  ")))
+    (is (= "rgba(255 0 0 0.5)" (sut/normalize-css-color-string " RGBA( 255  0  0  0.5 ) ")))))
+
 (deftest test-color-conversion
   (testing "Hex normalization"
     (is (= "#ff0000" (sut/normalize-hex "#f00")))

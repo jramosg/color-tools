@@ -223,15 +223,25 @@
 (def ^:private css-number-pattern
   "(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?")
 
+(defn- css-channels-pattern [channels]
+  (str/join "(?:\\s*,\\s*|\\s+)"
+            (repeat channels (str "(" css-number-pattern ")"))))
+
 (defn- css-color-pattern [function-name channels]
   (re-pattern
    (str "^\\s*" function-name "\\s*\\(\\s*"
-        (str/join "(?:\\s*,\\s*|\\s+)"
-                  (repeat channels (str "(" css-number-pattern ")")))
+        (css-channels-pattern channels)
         "\\s*\\)\\s*$")))
 
-(def ^:private css-rgb-pattern (css-color-pattern "rgb" 3))
-(def ^:private css-rgba-pattern (css-color-pattern "rgba" 4))
+(def ^:private css-rgb-pattern (css-color-pattern "[rR][gG][bB]" 3))
+(def ^:private css-rgba-pattern (css-color-pattern "[rR][gG][bB][aA]" 4))
+(def ^:private css-rgb-or-rgba-pattern
+  (re-pattern
+   (str "^\\s*[rR][gG][bB](?:\\s*\\(\\s*"
+        (css-channels-pattern 3)
+        "|[aA]\\s*\\(\\s*"
+        (css-channels-pattern 4)
+        ")\\s*\\)\\s*$")))
 
 (defn valid-css-rgb?
   "Check if string is a CSS rgb() color in a supported format. Checks the
@@ -239,8 +249,7 @@
    returns nil for it."
   [css-str]
   (and (string? css-str)
-       (boolean (re-matches css-rgb-pattern
-                            (str/lower-case css-str)))))
+       (boolean (re-matches css-rgb-pattern css-str))))
 
 (defn valid-css-rgba?
   "Check if string is a CSS rgba() color in a supported format, with an
@@ -249,9 +258,9 @@
   [css-str]
   (and (string? css-str)
        (boolean
-        (when-let [matches (re-matches css-rgba-pattern
-                                       (str/lower-case css-str))]
-          (<= 0 (parse-double (last matches)) 1)))))
+        (when-let [matches (re-matches css-rgba-pattern css-str)]
+          (when-let [alpha (parse-double (nth matches 4))]
+            (<= 0 alpha 1))))))
 
 ;; =============================================================================
 ;; Color Format Conversions
@@ -454,49 +463,50 @@
       (str/replace #"\(\s*" "(")    ; remove space after opening paren
       (str/replace #"\s*\)" ")")))  ; remove space before closing paren
 
+(defn- parse-css-channel [s]
+  (if (or (str/index-of s ".")
+          (str/index-of s "e")
+          (str/index-of s "E"))
+    (parse-double s)
+    (or (parse-long s) (parse-double s))))
+
 (defn parse-css-color-components
   "Parse CSS rgb() or rgba() string into color component vector.
-  
-  Takes a CSS color string and normalizes it internally before extracting
-  the color components using regex matching. Handles various formatting
-  variations including different spacing and case.
-  
+
+  Extracts the color components in a single case-insensitive regex pass.
+  Handles various formatting variations including different spacing and case.
+
   Args:
     css-str - A CSS color string in format:
-              - 'rgb(r,g,b)' or 'rgb(r g b)' 
+              - 'rgb(r,g,b)' or 'rgb(r g b)'
               - 'rgba(r,g,b,a)' or 'rgba(r g b a)'
               - Case insensitive, flexible whitespace
-  
+
   Returns:
     - For rgb(): [r g b] where r, g, b are numbers 0-255
     - For rgba(): [r g b a] with RGB numbers 0-255 and alpha 0.0-1.0
     - nil if the string doesn't match expected format or values are out of range
-  
+
   Examples:
     (parse-css-color-components \"rgb(255,0,0)\") => [255 0 0]
     (parse-css-color-components \"RGB( 255 , 0 , 0 )\") => [255 0 0]
     (parse-css-color-components \"rgba(255,0,0,0.5)\") => [255 0 0 0.5]
     (parse-css-color-components \"rgb(256,0,0)\") => nil (out of range)"
   [css-str]
-  (let [normalized (normalize-css-color-string css-str)
-        rgba? (str/starts-with? normalized "rgba")
-        [_ & matches] (re-matches (if rgba?
-                                    css-rgba-pattern
-                                    css-rgb-pattern)
-                                  normalized)
-        parse-channel #(if (re-matches #"\d+" %)
-                         (parse-long %)
-                         (parse-double %))]
-    (when (and matches
-               (->> matches
-                    (take 3)
-                    (every? #(<= 0 (parse-double %) 255)))
-               (or (not rgba?)
-                   (<= 0 (parse-double (last matches)) 1)))
-      (cond-> [(parse-channel (nth matches 0))
-               (parse-channel (nth matches 1))
-               (parse-channel (nth matches 2))]
-        rgba? (conj (parse-double (nth matches 3)))))))
+  (when (string? css-str)
+    (when-let [[_ r1 g1 b1 r2 g2 b2 a2] (re-matches css-rgb-or-rgba-pattern css-str)]
+      (if r1
+        (let [r (parse-css-channel r1)
+              g (parse-css-channel g1)
+              b (parse-css-channel b1)]
+          (when (and r g b (<= 0 r 255) (<= 0 g 255) (<= 0 b 255))
+            [r g b]))
+        (let [r (parse-css-channel r2)
+              g (parse-css-channel g2)
+              b (parse-css-channel b2)
+              a (parse-double a2)]
+          (when (and r g b a (<= 0 r 255) (<= 0 g 255) (<= 0 b 255) (<= 0 a 1))
+            [r g b a]))))))
 
 (defn parse-css-rgb
   "Parse CSS rgb() string to RGB vector. Throws ex-info for a channel above
@@ -652,11 +662,20 @@
   [color-input]
   (cond
     (color? color-input) color-input
-    (string? color-input) (cond
-                            (valid-hex? color-input) (color-from-hex color-input)
-                            (valid-css-rgb? color-input) (color-from-rgb (parse-css-rgb color-input))
-                            (valid-css-rgba? color-input) (color-from-rgba (parse-css-rgba color-input))
-                            :else (throw (ex-info "Invalid color string format" {:input color-input})))
+    (string? color-input)
+    (if (valid-hex? color-input)
+      (color-from-hex color-input)
+      (if-let [coords (parse-css-color-components color-input)]
+        (if (= 4 (count coords))
+          (->color (nth coords 0) (nth coords 1) (nth coords 2) (nth coords 3))
+          (->color (nth coords 0) (nth coords 1) (nth coords 2)))
+        (cond
+          (valid-css-rgb? color-input)
+          (throw (ex-info "Invalid CSS RGB format" {:input color-input}))
+          (valid-css-rgba? color-input)
+          (throw (ex-info "Invalid CSS RGBA format" {:input color-input}))
+          :else
+          (throw (ex-info "Invalid color string format" {:input color-input})))))
     (vector? color-input) (if (= 4 (count color-input))
                             (color-from-rgba color-input)
                             (color-from-rgb color-input))
@@ -667,15 +686,19 @@
 (defn- rgba-coords
   "Read RGB or RGBA channels, supplying opaque alpha for RGB input."
   [input]
-  (let [coords (if (and (string? input)
-                        (or (valid-css-rgb? input) (valid-css-rgba? input)))
-                 (parse-css-color-components input)
-                 input)]
-    (cond
-      (valid-rgb? coords) (conj coords 1.0)
-      (valid-rgba? coords) coords
-      :else (let [{:keys [r g b a]} (normalize-color-input input)]
-              [r g b a]))))
+  (cond
+    (string? input)
+    (if-let [coords (parse-css-color-components input)]
+      (if (= 3 (count coords))
+        (conj coords 1.0)
+        coords)
+      (let [{:keys [r g b a]} (normalize-color-input input)]
+        [r g b a]))
+
+    (valid-rgb? input) (conj input 1.0)
+    (valid-rgba? input) input
+    :else (let [{:keys [r g b a]} (normalize-color-input input)]
+            [r g b a])))
 
 ;; Convenient factory function
 (defn color
