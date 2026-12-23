@@ -57,6 +57,16 @@
         [:path {:d "m5.8 5.8 2.8 2.8"}]
         [:path {:d "m23.4 23.4 2.9 2.9"}]]]]]))
 
+(defn- palette-hex [c]
+  (if (string? c) c (color/->hex c)))
+
+(defn- build-palette [{:keys [base strategy count]}]
+  (mapv palette-hex
+        (color/generate-palette (keyword strategy) base {:count count :angle 30})))
+
+(defn- with-palette-colors [palette]
+  (assoc palette :colors (build-palette palette)))
+
 ;; State
 (def state
   (r/atom
@@ -72,8 +82,21 @@
     :theme-generator {:base default-color :mode "light" :level "aa"}
     :contrast {:bg default-color :fg "#ffffff"}
     :harmony {:base default-color}
-    :palette {:base default-color :strategy "analogous" :count 6
-              :colors nil}}))
+    :palette (with-palette-colors {:base default-color :strategy "analogous" :count 6})}))
+
+(def format-cursor (r/cursor state [:format]))
+(def color-picker-cursor (r/cursor state [:color-picker]))
+(def converter-cursor (r/cursor state [:converter]))
+(def blend-cursor (r/cursor state [:blend]))
+(def tst-cursor (r/cursor state [:tst]))
+(def gradient-cursor (r/cursor state [:gradient]))
+(def alpha-cursor (r/cursor state [:alpha]))
+(def delta-cursor (r/cursor state [:delta]))
+(def kelvin-cursor (r/cursor state [:kelvin]))
+(def theme-generator-cursor (r/cursor state [:theme-generator]))
+(def contrast-cursor (r/cursor state [:contrast]))
+(def harmony-cursor (r/cursor state [:harmony]))
+(def palette-cursor (r/cursor state [:palette]))
 
 ;; Components
 
@@ -156,11 +179,11 @@
                   (show-toast! (str "Copied " text)))))))
 
 (defn copyable-color [color-val]
-  (let [format (:format @state)
+  (let [format @format-cursor
         hex (if (string? color-val) color-val (color/->hex color-val))
-        rgba (color/->rgba hex)
         display-text (if (= format "rgba")
-                       (str "rgba(" (nth rgba 0) ", " (nth rgba 1) ", " (nth rgba 2) ", " (or (nth rgba 3) 1) ")")
+                       (let [rgba (color/->rgba hex)]
+                         (str "rgba(" (nth rgba 0) ", " (nth rgba 1) ", " (nth rgba 2) ", " (or (nth rgba 3) 1) ")"))
                        (.toUpperCase hex))
         text-color (color/get-contrast-text hex)]
     [:button.copyable-color
@@ -185,9 +208,16 @@
         [c] (color/round-coords [c] {:decimal-places 4})]
     (str "oklch(" l% "% " c " " h ")")))
 
+(defn- format-selector []
+  [:div.input-group
+   [:label "Display Format:"]
+   [:select {:value @format-cursor
+             :on-change #(swap! state assoc :format (-> % .-target .-value))}
+    [:option {:value "hex"} "HEX"]
+    [:option {:value "rgba"} "RGBA"]]])
+
 (defn color-picker-section []
-  (let [hex (:color-picker @state)
-        format (:format @state)
+  (let [hex @color-picker-cursor
         rgb (color/->rgb hex)
         ;; ->hsl and ->hsv return [h s l] and [h s v] vectors, not maps
         [h s l] (color/round-coords
@@ -218,12 +248,7 @@
                                                     (assoc-in [:harmony :base] v)
                                                     (assoc-in [:theme-generator :base] v)
                                                     (assoc-in [:contrast :bg] v))))))}]]
-        [:div.input-group
-         [:label "Display Format:"]
-         [:select {:value format
-                   :on-change #(swap! state assoc :format (-> % .-target .-value))}
-          [:option {:value "hex"} "HEX"]
-          [:option {:value "rgba"} "RGBA"]]]]
+        [format-selector]]
 
        [:div.color-display {:style {:background-color hex :color text-color}}
         [copyable-color hex]]
@@ -471,7 +496,7 @@
        {:style {:width (str pct "%") :background color-val}}]]]))
 
 (defn converter-section []
-  (let [{:keys [input format]} (:converter @state)
+  (let [{:keys [input format]} @converter-cursor
         result (parse-color-input input format)
         {:keys [hex rgb rgba hsl hsv oklab oklch clamped? contrast source]} result
         [r g b] rgb
@@ -546,7 +571,7 @@
           (str "--color: " (.toUpperCase hex) ";")]])]]))
 
 (defn blending-section []
-  (let [{:keys [base overlay]} (:blend @state)
+  (let [{:keys [base overlay]} @blend-cursor
         multiply (color/blend-multiply base overlay)
         screen (color/blend-screen base overlay)
         overlay-blend (color/blend-overlay base overlay)]
@@ -577,7 +602,7 @@
         [copyable-color overlay-blend]]]]]))
 
 (defn tst-section []
-  (let [base (get-in @state [:tst :base])
+  (let [base (:base @tst-cursor)
         factors (range 0.1 1.0 0.1)
         tints (map #(color/tint base %) factors)
         shades (map #(color/shade base %) factors)
@@ -608,7 +633,7 @@
                                 colors))]]))]]]))
 
 (defn gradient-section []
-  (let [{:keys [start end steps space]} (:gradient @state)
+  (let [{:keys [start end steps space]} @gradient-cursor
         gradient (color/gradient [start end] steps (keyword space))]
     [:section.section
      [:h2 (:activity icons) "Interpolation & Gradients"]
@@ -641,7 +666,7 @@
                            gradient))]]]))
 
 (defn alpha-section []
-  (let [{:keys [base overlay alpha-base alpha-overlay]} (:alpha @state)
+  (let [{:keys [base overlay alpha-base alpha-overlay]} @alpha-cursor
         a-base (/ alpha-base 100.0)
         a-overlay (/ alpha-overlay 100.0)
         result (color/alpha-blend (color/with-alpha base a-base) (color/with-alpha overlay a-overlay))
@@ -684,7 +709,7 @@
         [copyable-color res-hex]]]]]))
 
 (defn delta-section []
-  (let [{:keys [color1 color2]} (:delta @state)
+  (let [{:keys [color1 color2]} @delta-cursor
         de (color/delta-e color1 color2)
         [interpretation _] (cond
                              (< de 1) ["Not perceptible by human eyes" "excellent"]
@@ -711,8 +736,19 @@
         [copyable-color color1]
         [copyable-color color2]]]]]))
 
+(def kelvin-presets
+  (mapv (fn [{:keys [kelvin] :as preset}]
+          (assoc preset :hex (color/kelvin->hex kelvin)))
+        [{:name "Candle" :kelvin 1900}
+         {:name "Sunrise" :kelvin 2700}
+         {:name "Tungsten" :kelvin 3200}
+         {:name "Fluorescent" :kelvin 4500}
+         {:name "Daylight" :kelvin 6500}
+         {:name "Overcast" :kelvin 7000}
+         {:name "Blue Sky" :kelvin 10000}]))
+
 (defn kelvin-section []
-  (let [temp (get-in @state [:kelvin :temp])
+  (let [temp (:temp @kelvin-cursor)
         hex (color/kelvin->hex temp)
         description (cond
                       (< temp 2000) "Candlelight"
@@ -721,14 +757,7 @@
                       (< temp 5000) "Fluorescent"
                       (< temp 6000) "Daylight"
                       (< temp 7000) "Overcast Sky"
-                      :else "Clear Blue Sky")
-        presets [{:name "Candle" :kelvin 1900}
-                 {:name "Sunrise" :kelvin 2700}
-                 {:name "Tungsten" :kelvin 3200}
-                 {:name "Fluorescent" :kelvin 4500}
-                 {:name "Daylight" :kelvin 6500}
-                 {:name "Overcast" :kelvin 7000}
-                 {:name "Blue Sky" :kelvin 10000}]]
+                      :else "Clear Blue Sky")]
     [:section.section
      [:h2 (:thermometer icons) "Color Temperature (Kelvin)"]
      [:div.card
@@ -744,14 +773,13 @@
         [:div.kelvin-info-item [:strong "Temperature"] (str temp "K")]
         [:div.kelvin-info-item [:strong "Description"] description]]]
       [:div.kelvin-presets
-       (doall (map (fn [{:keys [name kelvin]}]
-                     (let [p-hex (color/kelvin->hex kelvin)]
-                       ^{:key name}
-                       [:div.kelvin-preset {:on-click #(swap! state assoc-in [:kelvin :temp] kelvin)}
-                        [:div.kelvin-preset-swatch {:style {:background p-hex}}]
-                        [:strong name]
-                        [:div (str kelvin "K")]]))
-                   presets))]]]))
+       (doall (map (fn [{:keys [name kelvin hex]}]
+                     ^{:key name}
+                     [:div.kelvin-preset {:on-click #(swap! state assoc-in [:kelvin :temp] kelvin)}
+                      [:div.kelvin-preset-swatch {:style {:background hex}}]
+                      [:strong name]
+                      [:div (str kelvin "K")]])
+                   kelvin-presets))]]]))
 
 (defn- contrast-row [tokens bg-key fg-key label]
   (let [bg (get tokens bg-key)
@@ -787,7 +815,7 @@
 (def theme-scale-steps [:50 :100 :200 :300 :400 :500 :600 :700 :800 :900])
 
 (defn theme-generator-section []
-  (let [{:keys [base mode level]} (:theme-generator @state)
+  (let [{:keys [base mode level]} @theme-generator-cursor
         tokens (color/accessible-theme base {:mode (keyword mode)
                                              :level (keyword level)})
         scale (:scale tokens)
@@ -884,7 +912,7 @@
         (:clipboard icons) "Copy CSS Variables"]]]]))
 
 (defn contrast-section []
-  (let [{:keys [bg fg]} (:contrast @state)
+  (let [{:keys [bg fg]} @contrast-cursor
         ratio (color/contrast-ratio bg fg)
         pass-aa (color/accessible? bg fg :aa)
         pass-aa-large (color/accessible? bg fg :aa-large)
@@ -923,7 +951,7 @@
         "Sample text with this color combination"]]]]))
 
 (defn harmony-section []
-  (let [base (get-in @state [:harmony :base])
+  (let [base (:base @harmony-cursor)
         comp (color/complementary base)
         analog (color/analogous base)
         triad (color/triadic base)
@@ -962,26 +990,15 @@
    ["split-complementary" "Split Complementary"]
    ["random" "Random"]])
 
-(defn- palette-hex [c]
-  (if (string? c) c (color/->hex c)))
-
 (defn generate-palette! []
-  (let [{:keys [base strategy count]} (:palette @state)
-        colors (color/generate-palette (keyword strategy) base {:count count :angle 30})]
-    (swap! state assoc-in [:palette :colors] (mapv palette-hex colors))))
+  (swap! state update :palette with-palette-colors))
 
 (defn randomize-palette! []
   (let [new-base (color/random-color)]
-    (swap! state (fn [s]
-                   (-> s
-                       (assoc-in [:palette :base] new-base)
-                       (assoc-in [:palette :colors] nil))))
-    (js/setTimeout generate-palette! 0)))
+    (swap! state update :palette #(with-palette-colors (assoc % :base new-base)))))
 
 (defn palette-section []
-  (let [{:keys [base strategy count colors]} (:palette @state)]
-    (when (nil? colors)
-      (js/setTimeout generate-palette! 0))
+  (let [{:keys [base strategy count colors]} @palette-cursor]
     [:section.section
      [:h2 (:palette icons) "Palette Generator"]
      [:div.card
@@ -990,14 +1007,16 @@
         [:label "Base Color:"]
         [:input {:type "color" :value base
                  :on-change (fn [e]
-                              (swap! state assoc-in [:palette :base] (-> e .-target .-value))
-                              (js/setTimeout generate-palette! 0))}]]
+                              (let [v (-> e .-target .-value)]
+                                (swap! state update :palette
+                                       #(with-palette-colors (assoc % :base v)))))}]]
        [:div.input-group
         [:label "Strategy:"]
         [:select {:value strategy
                   :on-change (fn [e]
-                               (swap! state assoc-in [:palette :strategy] (-> e .-target .-value))
-                               (js/setTimeout generate-palette! 0))}
+                               (let [v (-> e .-target .-value)]
+                                 (swap! state update :palette
+                                        #(with-palette-colors (assoc % :strategy v)))))}
          (doall (for [[v label] palette-strategies]
                   ^{:key v}
                   [:option {:value v} label]))]]
@@ -1005,8 +1024,9 @@
         [:label "Count:"]
         [:input {:type "range" :min 3 :max 12 :value count
                  :on-change (fn [e]
-                              (swap! state assoc-in [:palette :count] (js/parseInt (-> e .-target .-value)))
-                              (js/setTimeout generate-palette! 0))}]
+                              (let [v (js/parseInt (-> e .-target .-value))]
+                                (swap! state update :palette
+                                       #(with-palette-colors (assoc % :count v)))))}]
         [:span count]]
        [:div.palette-actions
         [:button.btn.btn-primary {:on-click generate-palette!}
