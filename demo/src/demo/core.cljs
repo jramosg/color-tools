@@ -171,6 +171,21 @@
      display-text
      [:div.copyable-color__icon (:clipboard icons)]]))
 
+(defn- with-control-id [control id]
+  (let [[tag maybe-attrs & children] control]
+    (if (map? maybe-attrs)
+      (into [tag (assoc maybe-attrs :id id)] children)
+      (into [tag {:id id} maybe-attrs] children))))
+
+(defn- labeled-field
+  "Render a `.input-group` containing a `<label>` linked via `:for` to the
+   child control's `:id`, plus any optional trailing readout or widget nodes."
+  [{:keys [id label]} control & trailing]
+  (into [:div.input-group
+         [:label {:for id} label]
+         (with-control-id control id)]
+        trailing))
+
 (defn- format-oklab
   "Format Oklab coordinates as CSS oklab(), with lightness as a percentage."
   [[l a b]]
@@ -202,8 +217,7 @@
      [:div.card
       [:div.color-picker-grid
        [:div
-        [:div.input-group
-         [:label "Pick a color:"]
+        [labeled-field {:id "picker-color" :label "Pick a color:"}
          [:input {:type "color"
                   :value hex
                   :on-change (fn [e]
@@ -218,8 +232,7 @@
                                                     (assoc-in [:harmony :base] v)
                                                     (assoc-in [:theme-generator :base] v)
                                                     (assoc-in [:contrast :bg] v))))))}]]
-        [:div.input-group
-         [:label "Display Format:"]
+        [labeled-field {:id "picker-format" :label "Display Format:"}
          [:select {:value format
                    :on-change #(swap! state assoc :format (-> % .-target .-value))}
           [:option {:value "hex"} "HEX"]
@@ -554,12 +567,10 @@
      [:h2 (:layers icons) "Blending Modes"]
      [:div.card
       [:div.blend-controls
-       [:div.input-group
-        [:label "Base Color:"]
+       [labeled-field {:id "blend-base-color" :label "Base Color:"}
         [:input {:type "color" :value base
                  :on-change #(swap! state assoc-in [:blend :base] (-> % .-target .-value))}]]
-       [:div.input-group
-        [:label "Overlay Color:"]
+       [labeled-field {:id "blend-overlay-color" :label "Overlay Color:"}
         [:input {:type "color" :value overlay
                  :on-change #(swap! state assoc-in [:blend :overlay] (-> % .-target .-value))}]]]
       [:div.blend-results
@@ -585,8 +596,7 @@
     [:section.section
      [:h2 (:grid icons) "Tints, Shades & Tones"]
      [:div.card
-      [:div.input-group
-       [:label "Base Color:"]
+      [labeled-field {:id "tst-base-color" :label "Base Color:"}
        [:input {:type "color" :value base
                 :on-change #(swap! state assoc-in [:tst :base] (-> % .-target .-value))}]]
       [:div.tst-grid
@@ -614,21 +624,18 @@
      [:h2 (:activity icons) "Interpolation & Gradients"]
      [:div.card
       [:div.gradient-controls
-       [:div.input-group
-        [:label "Start Color:"]
+       [labeled-field {:id "gradient-start-color" :label "Start Color:"}
         [:input {:type "color" :value start
                  :on-change #(swap! state assoc-in [:gradient :start] (-> % .-target .-value))}]]
-       [:div.input-group
-        [:label "End Color:"]
+       [labeled-field {:id "gradient-end-color" :label "End Color:"}
         [:input {:type "color" :value end
                  :on-change #(swap! state assoc-in [:gradient :end] (-> % .-target .-value))}]]
-       [:div.input-group
-        [:label "Steps:"]
+       [labeled-field {:id "gradient-steps" :label "Steps:"}
         [:input {:type "range" :min 3 :max 20 :value steps
+                 :aria-valuetext (str steps " steps")
                  :on-change #(swap! state assoc-in [:gradient :steps] (js/parseInt (-> % .-target .-value)))}]
         [:span steps]]
-       [:div.input-group
-        [:label "Color Space:"]
+       [labeled-field {:id "gradient-color-space" :label "Color Space:"}
         [:select {:value space
                   :on-change #(swap! state assoc-in [:gradient :space] (-> % .-target .-value))}
          [:option {:value "rgb"} "RGB"]
@@ -652,18 +659,20 @@
      [:h2 (:droplet icons) "Alpha Blending & Compositing"]
      [:div.card
       [:div.alpha-controls
-       [:div.input-group
-        [:label "Base Color:"]
+       [labeled-field {:id "alpha-base-color" :label "Base Color:"}
         [:input {:type "color" :value base
-                 :on-change #(swap! state assoc-in [:alpha :base] (-> % .-target .-value))}]
+                 :on-change #(swap! state assoc-in [:alpha :base] (-> % .-target .-value))}]]
+       [labeled-field {:id "alpha-base-opacity" :label "Base Opacity:"}
         [:input {:type "range" :min 0 :max 100 :value alpha-base
+                 :aria-valuetext (str alpha-base "% opacity")
                  :on-change #(swap! state assoc-in [:alpha :alpha-base] (js/parseInt (-> % .-target .-value)))}]
         [:span (.toFixed a-base 2)]]
-       [:div.input-group
-        [:label "Overlay Color:"]
+       [labeled-field {:id "alpha-overlay-color" :label "Overlay Color:"}
         [:input {:type "color" :value overlay
-                 :on-change #(swap! state assoc-in [:alpha :overlay] (-> % .-target .-value))}]
+                 :on-change #(swap! state assoc-in [:alpha :overlay] (-> % .-target .-value))}]]
+       [labeled-field {:id "alpha-overlay-opacity" :label "Overlay Opacity:"}
         [:input {:type "range" :min 0 :max 100 :value alpha-overlay
+                 :aria-valuetext (str alpha-overlay "% opacity")
                  :on-change #(swap! state assoc-in [:alpha :alpha-overlay] (js/parseInt (-> % .-target .-value)))}]
         [:span (.toFixed a-overlay 2)]]]
       [:div.alpha-result
@@ -695,12 +704,10 @@
      [:h2 (:eye icons) "Perceptual Color Difference (Delta E)"]
      [:div.card
       [:div.delta-controls
-       [:div.input-group
-        [:label "Color 1:"]
+       [labeled-field {:id "delta-color-1" :label "Color 1:"}
         [:input {:type "color" :value color1
                  :on-change #(swap! state assoc-in [:delta :color1] (-> % .-target .-value))}]]
-       [:div.input-group
-        [:label "Color 2:"]
+       [labeled-field {:id "delta-color-2" :label "Color 2:"}
         [:input {:type "color" :value color2
                  :on-change #(swap! state assoc-in [:delta :color2] (-> % .-target .-value))}]]]
       [:div.delta-result
@@ -732,9 +739,9 @@
     [:section.section
      [:h2 (:thermometer icons) "Color Temperature (Kelvin)"]
      [:div.card
-      [:div.input-group
-       [:label "Temperature (K):"]
+      [labeled-field {:id "kelvin-temperature" :label "Temperature (K):"}
        [:input {:type "range" :min 1000 :max 15000 :step 100 :value temp
+                :aria-valuetext (str temp " Kelvin")
                 :on-change #(swap! state assoc-in [:kelvin :temp] (js/parseInt (-> % .-target .-value)))}]
        [:span (str temp "K")]]
       [:div.kelvin-display
@@ -803,22 +810,19 @@
      [:h2 (:box icons) "Accessible Theme Generator"]
      [:div.card
       [:div.theme-controls
-       [:div.input-group
-        [:label "Brand Color:"]
+       [labeled-field {:id "theme-brand-color" :label "Brand Color:"}
         [:input {:type "color" :value base
                  :on-change #(swap! state assoc-in
                                     [:theme-generator :base]
                                     (-> % .-target .-value))}]]
-       [:div.input-group
-        [:label "Mode:"]
+       [labeled-field {:id "theme-mode" :label "Mode:"}
         [:select {:value mode
                   :on-change #(swap! state assoc-in
                                      [:theme-generator :mode]
                                      (-> % .-target .-value))}
          [:option {:value "light"} "Light"]
          [:option {:value "dark"} "Dark"]]]
-       [:div.input-group
-        [:label "Contrast:"]
+       [labeled-field {:id "theme-contrast" :label "Contrast:"}
         [:select {:value level
                   :on-change #(swap! state assoc-in
                                      [:theme-generator :level]
@@ -893,13 +897,11 @@
      [:h2 (:contrast icons) "Accessibility & Contrast"]
      [:div.card
       [:div.contrast-controls
-       [:div.input-group
-        [:label "Background:"]
+       [labeled-field {:id "contrast-background" :label "Background:"}
         [:input {:type "color" :value bg
                  :on-change #(swap! state assoc-in [:contrast :bg] (-> % .-target .-value))}]
         [copyable-color bg]]
-       [:div.input-group
-        [:label "Foreground:"]
+       [labeled-field {:id "contrast-foreground" :label "Foreground:"}
         [:input {:type "color" :value fg
                  :on-change #(swap! state assoc-in [:contrast :fg] (-> % .-target .-value))}]
         [copyable-color fg]]]
@@ -931,8 +933,7 @@
     [:section.section
      [:h2 (:aperture icons) "Color Harmony"]
      [:div.card
-      [:div.input-group
-       [:label "Base Color:"]
+      [labeled-field {:id "harmony-base-color" :label "Base Color:"}
        [:input {:type "color" :value base
                 :on-change #(swap! state assoc-in [:harmony :base] (-> % .-target .-value))}]]
       [:div.harmony-grid
@@ -986,14 +987,12 @@
      [:h2 (:palette icons) "Palette Generator"]
      [:div.card
       [:div.palette-controls
-       [:div.input-group
-        [:label "Base Color:"]
+       [labeled-field {:id "palette-base-color" :label "Base Color:"}
         [:input {:type "color" :value base
                  :on-change (fn [e]
                               (swap! state assoc-in [:palette :base] (-> e .-target .-value))
                               (js/setTimeout generate-palette! 0))}]]
-       [:div.input-group
-        [:label "Strategy:"]
+       [labeled-field {:id "palette-strategy" :label "Strategy:"}
         [:select {:value strategy
                   :on-change (fn [e]
                                (swap! state assoc-in [:palette :strategy] (-> e .-target .-value))
@@ -1001,9 +1000,9 @@
          (doall (for [[v label] palette-strategies]
                   ^{:key v}
                   [:option {:value v} label]))]]
-       [:div.input-group
-        [:label "Count:"]
+       [labeled-field {:id "palette-count" :label "Count:"}
         [:input {:type "range" :min 3 :max 12 :value count
+                 :aria-valuetext (str count " colors")
                  :on-change (fn [e]
                               (swap! state assoc-in [:palette :count] (js/parseInt (-> e .-target .-value)))
                               (js/setTimeout generate-palette! 0))}]
