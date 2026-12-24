@@ -1,15 +1,35 @@
-# jon/color-tools
+# color-tools
 
-A color toolkit for Clojure and ClojureScript. Convert formats, manipulate
-colors, generate palettes, check contrast, and build accessible theme tokens.
+Check WCAG contrast in CI, generate light and dark CSS themes, and convert
+colors. Use the command line or call the library from Clojure, ClojureScript,
+or Babashka.
 
 [![Clojars Project](https://img.shields.io/clojars/v/com.github.jramosg/color-tools.svg)](https://clojars.org/com.github.jramosg/color-tools)
 [![cljdoc badge](https://cljdoc.org/badge/com.github.jramosg/color-tools)](https://cljdoc.org/d/com.github.jramosg/color-tools)
 
-## [Live Demo](https://color-tools.jonramos.dev/)
+[Live demo](https://color-tools.jonramos.dev/) · [CLI guide](doc/cli.md) ·
+[Clojure library](#installation) · [API docs](https://cljdoc.org/d/com.github.jramosg/color-tools)
 
-Try the color picker, format converter, gradient generator, WCAG contrast
-checker, and color harmonies.
+## Command Line
+
+You can run the published CLI through npm on Node.js 18 or later.
+
+```bash
+npx @jramosg/color-tools contrast '#3498db' '#ffffff' --level aa
+```
+
+The contrast ratio is `3.15:1`. The command exits with status `1` because
+the pair falls short of WCAG AA for normal text.
+
+Use `theme` to generate light and dark CSS custom properties from a brand
+color.
+
+```bash
+npx @jramosg/color-tools theme '#3498db' --mode both --format css > theme.css
+```
+
+For installation on Node.js, Babashka, or the JVM, see the [CLI guide](doc/cli.md).
+To try unreleased changes, [run the CLI from a checkout](doc/cli.md#from-a-checkout).
 
 For coding assistants, see the [guide to using the library](doc/coding-agents.md).
 
@@ -27,38 +47,10 @@ For coding assistants, see the [guide to using the library](doc/coding-agents.md
 Run the same API on Clojure (JVM), ClojureScript (browser or Node.js),
 or Babashka.
 
-## Run the Demo
-
-You need Node.js, npm and Java. From the repository root, start the
-server with live reloading:
-
-```bash
-# from the repository root
-cd demo
-npm install
-npx shadow-cljs watch app
-# open http://localhost:8080
-```
-
-For a production build:
-
-```bash
-# from the repository root
-cd demo
-npm install
-npx shadow-cljs release app
-# then serve the generated files:
-python3 -m http.server --directory public 8000
-# or
-npx http-server public -p 8000
-# open http://localhost:8000
-```
-
-See the [demo README](demo/README.md) for its file layout.
-
 ## Installation
 
-Add the following dependency to your `deps.edn`:
+Add this library dependency to `deps.edn` for a Clojure, ClojureScript, or
+Babashka project.
 
 ```clojure
 {:deps {com.github.jramosg/color-tools {:mvn/version "1.4.0"}}}
@@ -124,22 +116,6 @@ Or for Leiningen, add to your `project.clj`:
 (color/theme->css-vars theme)
 ;=> {"--ct-primary" "#3498db", "--ct-on-primary" "#000000", ...}
 ```
-
-## Command Line
-
-Use `color-tools` on Node.js, Babashka or the JVM to convert colors, generate
-palettes and themes, or check contrast from shell scripts and CI.
-
-```bash
-color-tools contrast '#3498db' '#ffffff' --level aa   # exits 1: 3.15:1
-color-tools convert '#3498db' --to oklch
-color-tools palette '#3498db' --type triadic
-color-tools gradient '#ff0000' '#0000ff' --steps 10 --space hsl
-color-tools theme '#3498db' --mode dark --format css > theme.css
-```
-
-Choose terminal text, JSON or EDN output, and pass `-` to read colors from
-stdin. See the [CLI guide](doc/cli.md) for installation and command examples.
 
 ## Usage Examples
 
@@ -583,6 +559,35 @@ Key namespaces:
   [CLI guide](doc/cli.md)
 
 ## Development
+
+### Run the Demo
+
+You need Node.js, npm and Java. From the repository root, start the
+server with live reloading:
+
+```bash
+# from the repository root
+cd demo
+npm install
+npx shadow-cljs watch app
+# open http://localhost:8080
+```
+
+For a production build:
+
+```bash
+# from the repository root
+cd demo
+npm install
+npx shadow-cljs release app
+# then serve the generated files:
+python3 -m http.server --directory public 8000
+# or
+npx http-server public -p 8000
+# open http://localhost:8000
+```
+
+See the [demo README](demo/README.md) for its file layout.
 
 ### Running Tests
 

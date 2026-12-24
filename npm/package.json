@@ -1,7 +1,7 @@
 {
   "name": "@jramosg/color-tools",
   "version": "1.4.0",
-  "description": "Convert, adjust and check colors from the terminal: WCAG contrast, palettes, gradients, accessible themes, Oklab and OKLCh",
+  "description": "Color CLI for WCAG contrast checks in CI, light and dark CSS themes, palettes, gradients, and OKLCh conversion",
   "bin": {
     "color-tools": "color-tools.js"
   },
@@ -13,6 +13,7 @@
   },
   "keywords": [
     "color",
+    "color-conversion",
     "cli",
     "wcag",
     "contrast",
@@ -20,6 +21,7 @@
     "palette",
     "gradient",
     "theme",
+    "design-tokens",
     "css",
     "oklch",
     "oklab"
