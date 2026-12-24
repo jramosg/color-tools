@@ -1216,6 +1216,26 @@
 ;; Utility Functions for Color Names
 ;; =============================================================================
 
+(def ^:private color-name-rgbs
+  (mapv (fn [[color-name hex-val]]
+          (let [[r g b] (hex->rgb hex-val)]
+            [color-name r g b]))
+        color-names))
+
+(defn- rgb->name
+  [[r g b]]
+  (first
+   (reduce (fn [[_ best-dist :as best] [color-name nr ng nb]]
+             (let [dr (- nr r)
+                   dg (- ng g)
+                   db (- nb b)
+                   dist (+ (* dr dr) (* dg dg) (* db db))]
+               (if (< dist best-dist)
+                 [color-name dist]
+                 best)))
+           [nil ##Inf]
+           color-name-rgbs)))
+
 (defn name->hex
   "Convert color name to hex"
   [color-name]
@@ -1224,17 +1244,12 @@
 (defn hex->name
   "Find closest color name for a hex color (approximate)"
   [hex]
-  (let [target-rgb (hex->rgb hex)]
-    (->> color-names
-         (map (fn [[name hex-val]]
-                [name (color-distance target-rgb (hex->rgb hex-val))]))
-         (sort-by second)
-         ffirst)))
+  (rgb->name (hex->rgb hex)))
 
 (defn ->name
   "Find closest color name for a color"
   [color]
-  (hex->name (->hex color)))
+  (rgb->name (->rgb color)))
 
 ;; =============================================================================
 ;; Color Temperature and Warmth
