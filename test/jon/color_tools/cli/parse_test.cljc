@@ -138,5 +138,30 @@
     (is (usage-error? #(parse/parse-integer "COUNT" 1 nil "2.5"))))
   (testing "kelvin"
     (is (= 6500.0 (parse/parse-kelvin "KELVIN" "6500")))
+    (is (= 6500.0 (parse/parse-kelvin "KELVIN" "6500k")))
     (is (= 2700.0 (parse/parse-kelvin "KELVIN" "2700K")))
-    (is (usage-error? #(parse/parse-kelvin "KELVIN" "999")))))
+    (is (= 6500.0 (parse/parse-kelvin "KELVIN" "  6500   k  ")))
+    (is (= 6500.0 (parse/parse-kelvin "KELVIN" "6500\tK")))
+    (is (usage-error? #(parse/parse-kelvin "KELVIN" "999")))
+    (is (usage-error? #(parse/parse-kelvin "KELVIN" "")))
+    (is (usage-error? #(parse/parse-kelvin "KELVIN" "k")))
+    (is (usage-error? #(parse/parse-kelvin "KELVIN" "6500kk")))
+    (testing "large whitespace-padded inputs complete in linear time"
+      (let [now-ms (fn []
+                     #?(:clj (/ (System/nanoTime) 1e6)
+                        :cljs (.now js/Date)))
+            spaces (apply str (repeat 20000 " "))
+            invalid-input (str "1" spaces "x")
+            valid-input (str "6500" spaces "k")
+            t0 (now-ms)
+            err (try
+                  (parse/parse-kelvin "KELVIN" invalid-input)
+                  nil
+                  (catch #?(:clj Exception :cljs :default) e e))
+            parsed-valid (parse/parse-kelvin "KELVIN" valid-input)
+            elapsed-ms (- (now-ms) t0)]
+        (is (parse/usage-error? err))
+        (is (re-find #"1000 to 40000 kelvin" (ex-message err)))
+        (is (= 6500.0 parsed-valid))
+        (is (< elapsed-ms 1000)
+            (str "Expected linear-time parsing under 1000 ms, took " elapsed-ms " ms"))))))
