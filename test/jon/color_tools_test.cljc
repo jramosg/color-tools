@@ -2,7 +2,8 @@
 ;; SPDX-License-Identifier: EPL-1.0
 
 (ns jon.color-tools-test
-  (:require [clojure.test :refer [deftest is testing are]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing are]]
             [jon.color-tools :as sut])) ; system under test
 
 (deftest test-rgb->hsv
@@ -149,6 +150,85 @@
   (is (nil? (sut/parse-css-color-components "rgba(255.5, 0, 0, 1)")))
   (is (not (sut/valid-css-rgba? "#ff0000")))             ; hex format
   (is (not (sut/valid-css-rgba? "red"))))                ; color name
+
+(deftest test-css-color-parsing-parity
+  (testing "Mixed case and whitespace variations"
+    (doseq [s ["rGb(255, 0, 128)"
+               "RgB( 255 , 0 , 128 )"
+               "RGB (255 0 128)"
+               "\t\nrGb(\t255,\n0,\r\n128 )\n"]]
+      (is (true? (sut/valid-css-rgb? s)) s)
+      (is (false? (sut/valid-css-rgba? s)) s)
+      (is (= [255 0 128] (sut/parse-css-color-components s)) s)
+      (is (= [255 0 128] (sut/parse-css-rgb s)) s)
+      (is (= [255 0 128 1.0] (sut/->rgba s)) s)
+      (is (= (sut/->color 255 0 128) (sut/color s)) s))
+    (doseq [s ["rGbA(255, 0, 128, 0.5)"
+               "RgBa( 255 , 0 , 128 , .5 )"
+               "RGBA (255 0 128 0.5)"
+               "\t\nrGbA(\t255,\n0,\r\n128,\t0.5 )\n"]]
+      (is (true? (sut/valid-css-rgba? s)) s)
+      (is (false? (sut/valid-css-rgb? s)) s)
+      (is (= [255 0 128 0.5] (sut/parse-css-color-components s)) s)
+      (is (= [255 0 128 0.5] (sut/parse-css-rgba s)) s)
+      (is (= [255 0 128 0.5] (sut/->rgba s)) s)
+      (is (= (sut/->color 255 0 128 0.5) (sut/color s)) s)))
+
+  (testing "Channel numeric types and formats"
+    (let [[r g b] (sut/parse-css-color-components "rgb(255, 0, 128)")]
+      (is (= [255 0 128] [r g b]))
+      #?(:clj (do
+                (is (instance? Long r))
+                (is (instance? Long g))
+                (is (instance? Long b)))))
+    (let [[r g b] (sut/parse-css-color-components "rgb(255., 1e2, .5)")]
+      (is (= [255.0 100.0 0.5] [r g b]))
+      #?(:clj (do
+                (is (instance? Double r))
+                (is (instance? Double g))
+                (is (instance? Double b)))))
+    (let [[r g b a] (sut/parse-css-color-components "rgba(255, 1E2, 254.5, 1)")]
+      (is (= [255 100.0 254.5 1.0] [r g b a]))
+      #?(:clj (do
+                (is (instance? Long r))
+                (is (instance? Double g))
+                (is (instance? Double b))
+                (is (instance? Double a))))))
+
+  (testing "Overflow and huge numeric tokens return nil without throwing"
+    (doseq [s ["rgb(9999999999999999999999999, 0, 0)"
+               "rgb(1e400, 0, 0)"
+               "rgba(9999999999999999999999999, 0, 0, 0.5)"
+               "rgba(1e400, 0, 0, 0.5)"
+               "rgba(255, 0, 0, 9999999999999999999999999)"
+               "rgba(255, 0, 0, 1e400)"]]
+      (is (nil? (sut/parse-css-color-components s)) s))
+    (is (false? (sut/valid-css-rgba? "rgba(255, 0, 0, 9999999999999999999999999)")))
+    (is (false? (sut/valid-css-rgba? "rgba(255, 0, 0, 1e400)"))))
+
+  (testing "Error messages and contracts for out-of-range and invalid CSS inputs"
+    (is (true? (sut/valid-css-rgb? "rgb(300,0,0)")))
+    (is (true? (sut/valid-css-rgba? "rgba(300,0,0,0.5)")))
+    (doseq [f [sut/parse-css-rgb sut/color sut/->rgba]]
+      (let [ex (try (f "rgb(300,0,0)") nil (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) e e))]
+        (is (some? ex))
+        (is (= "Invalid CSS RGB format" (ex-message ex)))
+        (is (= {:input "rgb(300,0,0)"} (ex-data ex)))))
+    (doseq [f [sut/parse-css-rgba sut/color sut/->rgba]]
+      (let [ex (try (f "rgba(300,0,0,0.5)") nil (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) e e))]
+        (is (some? ex))
+        (is (= "Invalid CSS RGBA format" (ex-message ex)))
+        (is (= {:input "rgba(300,0,0,0.5)"} (ex-data ex)))))
+    (doseq [s ["rgba(255,0,0,1.5)" "red" "not-a-color"]
+            f [sut/color sut/->rgba]]
+      (let [ex (try (f s) nil (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) e e))]
+        (is (some? ex) s)
+        (is (= "Invalid color string format" (ex-message ex)) s)
+        (is (= {:input s} (ex-data ex)) s))))
+
+  (testing "normalize-css-color-string public contract remains intact"
+    (is (= "rgb(255,0,0)" (sut/normalize-css-color-string "  RGB( 255 , 0 , 0 )  ")))
+    (is (= "rgba(255 0 0 0.5)" (sut/normalize-css-color-string " RGBA( 255  0  0  0.5 ) ")))))
 
 (deftest test-color-conversion
   (testing "Hex normalization"
@@ -480,6 +560,47 @@
     (is (= [32 122 182]
            (sut/find-accessible-color "#ffffff" (sut/color "#3498db")))))
 
+  (testing "find-accessible-color matches reference sort-by order across edge cases"
+    (let [reference-find
+          (fn [bg target level]
+            (if (sut/accessible? bg target level)
+              (if (string? target) (sut/->hex target) (sut/->rgb target))
+              (let [[h s l] (sut/rgb->hsl (sut/->rgb target) {:full-precision? true})]
+                (->> (range 0 101)
+                     (sort-by #(Math/abs (double (- % l))))
+                     (map #(if (string? target)
+                             (sut/hsl->hex [h s %])
+                             (sut/hsl->rgb [h s %])))
+                     (filter #(sut/accessible? bg % level))
+                     first))))]
+      (doseq [bg ["#ffffff" "#000000" "#808080" "#616161" "#3498db"
+                  [45 90 103] [128 128 128]]
+              target ["#000000" "#ffffff" "#636363" "#3498db" "#e74c3c"
+                      "rgb(127, 127, 127)"
+                      [0 0 0] [255 255 255] [10 136 184] [127 127 127]
+                      [128 128 128] [128.775 128.775 128.775]
+                      (sut/color "#777777")]
+              level [:aa :aa-large :aaa]]
+        (is (= (reference-find bg target level)
+               (sut/find-accessible-color bg target level))
+            (pr-str [bg target level])))))
+
+  (testing "find-accessible-color hoists background luminance and skips hsl->hex"
+    (let [orig-luminance sut/luminance
+          bg "#ffffff"
+          bg-lum-calls (atom 0)
+          hsl->hex-calls (atom 0)]
+      (with-redefs [sut/luminance (fn [c]
+                                    (when (= c bg)
+                                      (swap! bg-lum-calls inc))
+                                    (orig-luminance c))
+                    sut/hsl->hex (fn [& _]
+                                   (swap! hsl->hex-calls inc)
+                                   (throw (ex-info "hsl->hex should not be called" {})))]
+        (is (= "#207ab6" (sut/find-accessible-color bg "#3498db" :aa)))
+        (is (= 1 @bg-lum-calls))
+        (is (zero? @hsl->hex-calls)))))
+
   (testing "get-contrast-text takes a level"
     (testing "the default is :aa, as for accessible?"
       (doseq [bg ["#3498db" "#e74c3c" "#808080" "#ffffff" "#000000"]]
@@ -575,6 +696,79 @@
     (is (= [118.9 118.9 118.9]
            (sut/most-readable bg [[118.91 118.91 118.91]
                                   [118.9 118.9 118.9]])))))
+
+(deftest luminance-hoisting-test
+  (testing "White and black luminance match hoisted constants"
+    (is (= 1.0 (sut/luminance "#ffffff")))
+    (is (= 0.0 (sut/luminance "#000000"))))
+
+  (testing "get-contrast-text evaluates luminance only once for the background"
+    (let [calls (atom [])
+          orig sut/luminance]
+      (with-redefs [sut/luminance (fn [c]
+                                    (swap! calls conj c)
+                                    (orig c))]
+        (is (= "#000000" (sut/get-contrast-text "#3498db")))
+        (is (= ["#3498db"] @calls)))))
+
+  (testing "most-readable evaluates background luminance only once"
+    (let [bg "#3498db"
+          candidates ["#eeeeee" "#dddddd" "#111111" "#000000"]
+          orig sut/luminance]
+      (testing ":best branch"
+        (let [calls (atom [])]
+          (with-redefs [sut/luminance (fn [c]
+                                        (swap! calls conj c)
+                                        (orig c))]
+            (is (= "#000000" (sut/most-readable bg candidates)))
+            (is (= 1 (count (filter #(= bg %) @calls))))
+            (is (= (inc (count candidates)) (count @calls))))))
+
+      (testing ":first branch"
+        (let [calls (atom [])]
+          (with-redefs [sut/luminance (fn [c]
+                                        (swap! calls conj c)
+                                        (orig c))]
+            (is (= "#111111"
+                   (sut/most-readable bg candidates {:level :aa :prefer :first})))
+            (is (= 1 (count (filter #(= bg %) @calls)))))))
+
+      (testing "empty candidates returns nil without computing background luminance"
+        (let [calls (atom [])]
+          (with-redefs [sut/luminance (fn [c]
+                                        (swap! calls conj c)
+                                        (orig c))]
+            (is (nil? (sut/most-readable bg [])))
+            (is (empty? @calls)))))
+
+      (testing "invalid options throw before computing background luminance"
+        (let [calls (atom [])]
+          (with-redefs [sut/luminance (fn [c]
+                                        (swap! calls conj c)
+                                        (orig c))]
+            (is (thrown-with-msg? #?(:clj clojure.lang.ExceptionInfo
+                                     :cljs ExceptionInfo)
+                                  #"Unknown contrast method"
+                                  (sut/most-readable bg candidates {:method :apca})))
+            (is (thrown-with-msg? #?(:clj clojure.lang.ExceptionInfo
+                                     :cljs ExceptionInfo)
+                                  #"Unknown WCAG level"
+                                  (sut/most-readable bg candidates {:level :invalid})))
+            (is (thrown-with-msg? #?(:clj clojure.lang.ExceptionInfo
+                                     :cljs ExceptionInfo)
+                                  #"Unknown candidate preference"
+                                  (sut/most-readable bg candidates {:prefer :last})))
+            (is (empty? @calls)))))))
+
+  (testing "find-accessible-color evaluates background luminance only once"
+    (let [bg "#ffffff"
+          calls (atom [])
+          orig sut/luminance]
+      (with-redefs [sut/luminance (fn [c]
+                                    (swap! calls conj c)
+                                    (orig c))]
+        (is (= "#207ab6" (sut/find-accessible-color bg "#3498db" :aa)))
+        (is (= 1 (count (filter #(= bg %) @calls))))))))
 
 (deftest test-color-harmony
   (testing "Complementary color"
@@ -959,7 +1153,24 @@
   (testing "Hex to color name approximation"
     (let [red-name (sut/hex->name "#ff0000")]
       (is (string? red-name))
-      (is (= "red" red-name)))))
+      (is (= "red" red-name)))
+    (doseq [[expected-name hex] sut/color-names]
+      (is (= expected-name (sut/hex->name hex)))
+      (is (= expected-name (sut/hex->name (str/upper-case hex)))))
+    (is (= "red" (sut/hex->name "#f00"))))
+
+  (testing "hex->name preserves tie-breaking order for equidistant colors"
+    (doseq [[hex rgb] [["#400000" [64 0 0]]
+                       ["#004000" [0 64 0]]
+                       ["#404040" [64 64 64]]]]
+      (let [expected (ffirst (sort-by (fn [[_ h]] (sut/color-distance rgb h))
+                                      sut/color-names))]
+        (is (= expected (sut/hex->name hex))))))
+
+  (testing "hex->name rejects invalid hex strings"
+    (doseq [bad ["not-a-hex" "#12345" "#gggggg" nil 123]]
+      (is (thrown? #?(:clj AssertionError :cljs :default)
+                   (sut/hex->name bad))))))
 
 (deftest test-color-to-name
   (testing "->name function with Color records"
@@ -996,6 +1207,31 @@
     (is (= "blue" (sut/->name "#0011ff")))    ; Very close to blue
     (is (= "white" (sut/->name [250 250 250]))) ; Very close to white
     (is (= "black" (sut/->name [10 10 10]))))   ; Very close to black
+
+  (testing "->name matches hex->name across input representations and ties"
+    (doseq [[r g b] [[255 0 0] [0 128 0] [64 0 0] [0 64 0] [64 64 64]
+                     [12 200 180] [240 160 30] [120 40 90]]]
+      (let [hex (sut/rgb->hex [r g b])
+            expected (ffirst (sort-by (fn [[_ h]] (sut/color-distance [r g b] h))
+                                      sut/color-names))]
+        (is (= expected (sut/hex->name hex)))
+        (is (= expected (sut/->name hex)))
+        (is (= expected (sut/->name [r g b])))
+        (is (= expected (sut/->name [r g b 0.5])))
+        (is (= expected (sut/->name (sut/color r g b)))))))
+
+  (testing "->name compares fractional RGB channels without hex rounding"
+    (is (= "black" (sut/->name [63.9 0 0])))
+    (is (= "maroon" (sut/->name [64.1 0 0])))
+    (is (= "black" (sut/->name (sut/color [63.9 0 0] {:full-precision? true}))))
+    (is (= "maroon" (sut/->name (sut/color [64.1 0 0] {:full-precision? true})))))
+
+  (testing "->name rejects invalid inputs"
+    (doseq [bad ["not-a-color" 123 nil]]
+      (is (thrown? #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo)
+                   (sut/->name bad))))
+    (is (thrown? #?(:clj AssertionError :cljs :default)
+                 (sut/->name [300 0 0]))))
 
   (testing "->name function returns strings"
     (is (string? (sut/->name "#ff0000")))
@@ -2465,3 +2701,34 @@
         c  (sut/color 10 20 30)]
     (is (identical? ok (sut/->oklab-space ok)))
     (is (identical? c (sut/->rgb-space c)))))
+
+(defn- now-ms []
+  #?(:clj (/ (System/nanoTime) 1e6)
+     :cljs (.now js/Date)))
+
+(deftest normalize-css-color-string-regression-test
+  (testing "normal formatting variations"
+    (is (= "rgb(1,2,3)" (sut/normalize-css-color-string "  RGB( 1 , 2 , 3 )  ")))
+    (is (= "rgb(1 2 3)" (sut/normalize-css-color-string "rgb(  1   2\t\n3  )")))
+    (is (= "rgb(1 2,3)" (sut/normalize-css-color-string "rgb( 1  2 , 3 )")))
+    (is (= "rgba(1,2,3,0.5)" (sut/normalize-css-color-string "RGBA( 1 , 2 , 3 , 0.5 )")))
+    (is (= "rgba(1 2,3,0.5)" (sut/normalize-css-color-string "rgba(1   2 , 3 , 0.5)"))))
+  (testing "large whitespace-padded inputs complete in linear time"
+    (let [spaces (apply str (repeat 20000 " "))
+          rgb-input (str "rgb(1" spaces "2,3)")
+          rgba-input (str "rgba(1" spaces "2,3,0.5)")
+          t0 (now-ms)
+          norm-rgb (sut/normalize-css-color-string rgb-input)
+          parsed-rgb (sut/color rgb-input)
+          parsed-rgba (sut/color rgba-input)
+          elapsed-ms (- (now-ms) t0)]
+      (is (= "rgb(1 2,3)" norm-rgb))
+      (is (= 1 (:r parsed-rgb)))
+      (is (= 2 (:g parsed-rgb)))
+      (is (= 3 (:b parsed-rgb)))
+      (is (= 1 (:r parsed-rgba)))
+      (is (= 2 (:g parsed-rgba)))
+      (is (= 3 (:b parsed-rgba)))
+      (is (= 0.5 (:a parsed-rgba)))
+      (is (< elapsed-ms 1000)
+          (str "Expected linear-time parsing under 1000 ms, took " elapsed-ms " ms")))))

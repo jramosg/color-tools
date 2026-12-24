@@ -208,15 +208,41 @@
          (str "5;" (ansi-256 rgb)))
        "m  \u001b[0m "))
 
+(defn- char-code [c]
+  #?(:clj (int c)
+     :cljs (.charCodeAt c 0)))
+
+(defn- control-code? [code]
+  (or (< code 0x20)
+      (= code 0x7f)
+      (<= 0x80 code 0x9f)))
+
+(defn- unicode-escape [code]
+  (let [hex #?(:clj (Integer/toHexString code)
+               :cljs (.toString code 16))]
+    (str "\\u" (subs "0000" (count hex)) hex)))
+
+(defn escape-control-chars
+  "Replace ASCII C0 (0x00-0x1f), DEL (0x7f), and C1 (0x80-0x9f) control
+   characters in `s` with visible \\uXXXX escape sequences."
+  [s]
+  (let [escape (fn [c]
+                 (let [code (char-code c)]
+                   (if (control-code? code)
+                     (unicode-escape code)
+                     c)))]
+    (apply str (map escape s))))
+
 (defn- scalar-text [x ansi]
   (cond
     (instance? Cell x) (str (when (and ansi (:swatch? x))
                               (swatch (:rgb x) ansi))
-                            (value-text (:fmt x) (:value x)))
+                            (escape-control-chars
+                             (value-text (:fmt x) (:value x))))
     (nil? x) "none"
-    (keyword? x) (name x)
+    (keyword? x) (escape-control-chars (name x))
     (number? x) (format-number x)
-    :else (str x)))
+    :else (escape-control-chars (str x))))
 
 (defn- inline-text [x ansi]
   (if (sequential? x)
@@ -326,6 +352,25 @@
 (defn- spaces [n]
   (apply str (repeat n " ")))
 
+(defn- edn-string [s]
+  (let [escape (fn [c]
+                 (case c
+                   \" "\\\""
+                   \\ "\\\\"
+                   \newline "\\n"
+                   \return "\\r"
+                   \tab "\\t"
+                   (let [code (char-code c)]
+                     (if (control-code? code)
+                       (unicode-escape code)
+                       c))))]
+    (str "\"" (apply str (map escape s)) "\"")))
+
+(defn- edn-scalar [x]
+  (if (string? x)
+    (edn-string x)
+    (pr-str x)))
+
 (defn- edn-lines
   "Pretty-print EDN the way Clojure code is laid out: one map entry per
    line with values aligned under each other, nested collections indented
@@ -339,7 +384,7 @@
       (str "{"
            (str/join break
                      (map (fn [[k v]]
-                            (let [k (pr-str k)]
+                            (let [k (edn-scalar k)]
                               (str k " "
                                    (edn-lines v (+ inner (count k) 1)))))
                           x))
@@ -349,9 +394,9 @@
       (str "[" (str/join break (map #(edn-lines % inner) x)) "]")
 
       (sequential? x)
-      (str "[" (str/join " " (map pr-str x)) "]")
+      (str "[" (str/join " " (map edn-scalar x)) "]")
 
-      :else (pr-str x))))
+      :else (edn-scalar x))))
 
 (defn edn [tree]
   (str (edn-lines (plain tree identity identity) 0) "\n"))

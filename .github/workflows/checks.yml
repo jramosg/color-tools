@@ -2,11 +2,14 @@ name: Checks
 
 on:
   push:
-    # run checks on every branch
-    branches: [ '**' ]
+    branches: [ 'master' ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ '**' ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

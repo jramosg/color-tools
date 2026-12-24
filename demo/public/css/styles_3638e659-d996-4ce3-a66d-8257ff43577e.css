@@ -5,6 +5,8 @@
    62% for headlines. Mono is kept for colour values, which are code. */
 
 :root {
+  color-scheme: dark;
+
   --bg-base: #0b1721;
   --bg-raised: #112230;
   --bg-surface: #172b3b;
@@ -45,11 +47,18 @@
   --ink-on-sand: #10212e;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --focus-ring: #e9c46a;
+  --focus-ring-halo: #0b1721;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
 }
 
 /* ---- Light theme (default) ---- */
 
 [data-theme="light"] {
+  color-scheme: light;
+
   --bg-base: #eff1ef;
   --bg-raised: #f8f9f8;
   --bg-surface: #e2e6e7;
@@ -72,6 +81,9 @@
   --border-accent: rgba(22, 59, 87, 0.35);
 
   --wall: #163b57;
+
+  --focus-ring: #163b57;
+  --focus-ring-halo: #f8f9f8;
 }
 
 [data-theme="light"] .alpha-swatch {
@@ -189,14 +201,32 @@ body::before {
   content: none;
 }
 
+/* ---- Focus visible ---- */
+
+:is(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex]:not([tabindex="-1"])
+):focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-halo);
+}
+
 /* ---- Skip link ---- */
 
 .skip-link {
+  --focus-ring: var(--sand);
+  --focus-ring-halo: var(--wall);
   position: absolute;
   top: -100%;
   left: 1rem;
-  background: var(--accent);
-  color: var(--bg-base);
+  background: var(--sand);
+  color: var(--ink-on-sand);
   padding: 0.5rem 1rem;
   border-radius: var(--radius-sm);
   font-weight: 600;
@@ -206,6 +236,9 @@ body::before {
 
 .skip-link:focus {
   top: 1rem;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-halo);
 }
 
 /* ---- Layout ---- */
@@ -225,6 +258,8 @@ main.container {
 /* ---- Header ---- */
 
 .header {
+  --focus-ring: var(--sand);
+  --focus-ring-halo: var(--wall);
   padding: clamp(2.5rem, 7vw, 5rem) 0 clamp(2.5rem, 6vw, 4rem);
   margin-bottom: 0;
   background: var(--wall);
@@ -484,7 +519,6 @@ main.container {
 .input-group select:hover,
 .input-group select:focus {
   border-color: var(--border-accent);
-  outline: none;
 }
 
 /* ---- Color Picker Section ---- */
@@ -621,15 +655,11 @@ main.container {
   font-size: 0.95rem;
   line-height: 1.5;
   padding: 0.85rem;
-  outline: none;
-  transition:
-    border-color 0.2s var(--ease-out),
-    box-shadow 0.2s var(--ease-out);
+  transition: border-color 0.2s var(--ease-out);
 }
 
 .converter-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-glow);
 }
 
 .converter-format-tabs {
@@ -880,6 +910,7 @@ main.container {
 }
 
 .tst-swatch {
+  width: 100%;
   aspect-ratio: 1;
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-sm);
@@ -896,9 +927,16 @@ main.container {
   cursor: pointer;
 }
 
-.tst-swatch:hover {
+.tst-swatch:hover,
+.tst-swatch:focus-visible {
   transform: scale(1.08);
   z-index: 1;
+}
+
+.tst-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg-raised);
 }
 
 /* ---- Gradient Section ---- */
@@ -1093,6 +1131,7 @@ main.container {
 }
 
 .kelvin-preset {
+  width: 100%;
   background: var(--bg-surface);
   padding: 0.85rem;
   border-radius: var(--radius-sm);
@@ -1102,13 +1141,21 @@ main.container {
   border: 1px solid var(--border);
 }
 
-.kelvin-preset:hover {
+.kelvin-preset:hover,
+.kelvin-preset:focus-visible {
   transform: translateY(-3px);
   box-shadow: var(--shadow-md);
   border-color: var(--border-accent);
 }
 
+.kelvin-preset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg-raised);
+}
+
 .kelvin-preset-swatch {
+  display: block;
   height: 50px;
   border-radius: var(--radius-xs);
   margin-bottom: 0.5rem;
@@ -1122,7 +1169,8 @@ main.container {
   color: var(--text-primary);
 }
 
-.kelvin-preset div:last-child {
+.kelvin-preset-value {
+  display: block;
   font-family: var(--font-mono);
   font-size: 0.78rem;
   color: var(--text-muted);
@@ -1345,7 +1393,7 @@ main.container {
   display: grid;
   grid-template-columns: repeat(10, minmax(62px, 1fr));
   gap: 0.35rem;
-  overflow: hidden;
+  overflow: visible;
   margin-bottom: 0;
 }
 
@@ -1595,11 +1643,18 @@ main.container {
   position: relative;
   user-select: none;
   padding-bottom: 1rem;
-  cursor: pointer;
 }
 
-.palette-swatch:hover {
+.palette-swatch:hover,
+.palette-swatch:focus-visible {
   flex: 1.8;
+}
+
+.palette-swatch:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px var(--bg-base);
+  z-index: 1;
 }
 
 .palette-swatch:active {
@@ -1631,7 +1686,8 @@ main.container {
   height: 18px;
 }
 
-.palette-swatch:hover .palette-swatch__copy {
+.palette-swatch:hover .palette-swatch__copy,
+.palette-swatch:focus-visible .palette-swatch__copy {
   opacity: 1;
   transform: translate(-50%, -50%) scale(1);
 }
@@ -1700,6 +1756,18 @@ main.container {
 .seo-reference p,
 .seo-reference li {
   color: var(--text-secondary);
+}
+
+.seo-reference a,
+.seo-reference a:visited {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+.seo-reference a:hover {
+  text-decoration-thickness: 2px;
 }
 
 .seo-reference__grid {
@@ -1810,7 +1878,8 @@ main.container {
     background: rgba(0, 0, 0, 0.15);
   }
 
-  .palette-swatch:hover .palette-swatch__copy {
+  .palette-swatch:hover .palette-swatch__copy,
+  .palette-swatch:focus-visible .palette-swatch__copy {
     transform: none;
   }
 
@@ -1819,7 +1888,8 @@ main.container {
     gap: 0.5rem;
   }
 
-  .palette-swatch:hover {
+  .palette-swatch:hover,
+  .palette-swatch:focus-visible {
     flex: 1;
   }
 }
@@ -1859,6 +1929,8 @@ main.container {
 /* ---- Footer ---- */
 
 .footer {
+  --focus-ring: var(--sand);
+  --focus-ring-halo: var(--wall);
   border-top: 10px solid var(--sand);
   padding: 2.5rem 0 3rem;
   margin-top: 4rem;

@@ -1016,3 +1016,56 @@
         (is (= n (count (lines "gradient" "#ff0000" "#0000ff" "--steps" s)))))
       (let [{:keys [exit err]} (run "palette" "#3498db" "--count" (str limit))]
         (is (= [0 ""] [exit err]))))))
+
+(deftest control-byte-sanitization-test
+  (let [ansi-payload "\u001b[31mMARKER\u001b[0m"
+        c1-payload "\u009b31mMARKER"]
+    (testing "validate - --no-color escapes ANSI and C1 control bytes"
+      (let [{:keys [exit out err]}
+            (run {:stdin (str ansi-payload "\n" c1-payload "\n")}
+                 "validate" "-" "--no-color")]
+        (is (= [1 ""] [exit err]))
+        (is (not (str/includes? out "\u001b")))
+        (is (not (str/includes? out "\u009b")))
+        (is (str/includes? out "\\u001b[31mMARKER\\u001b[0m"))
+        (is (str/includes? out "\\u009b31mMARKER"))))
+    (testing "validate - --edn escapes control bytes and remains valid EDN"
+      (let [{:keys [exit out err]}
+            (run {:stdin (str ansi-payload "\n")}
+                 "validate" "-" "--edn")]
+        (is (= [1 ""] [exit err]))
+        (is (not (str/includes? out "\u001b")))
+        (let [parsed (reader/read-string out)]
+          (is (= ansi-payload (:input (first parsed))))
+          (is (false? (:valid (first parsed)))))))
+    (testing "info escapes leading carriage return while keeping swatches when enabled"
+      (let [{:keys [exit out err]} (run "info" "\r#3498db" "--no-color")]
+        (is (= [0 ""] [exit err]))
+        (is (not (str/includes? out "\r")))
+        (is (str/includes? out "input        \\u000d#3498db")))
+      (let [{:keys [exit out err]}
+            (run {:tty? true :env {"COLORTERM" "truecolor"}}
+                 "info" "\r#3498db" "--color" "always")]
+        (is (= [0 ""] [exit err]))
+        (is (not (str/includes? out "\r")))
+        (is (str/includes? out "input        \\u000d#3498db"))
+        (is (str/includes? out "\u001b[48;2;52;152;219m  \u001b[0m #3498db"))))
+    (testing "warn-clipped! sanitizes control bytes in warnings"
+      (let [{:keys [exit out err]}
+            (run "convert" "\roklch(0.7 0.4 150)" "--no-color")]
+        (is (= [0 "#00d600\n"] [exit out]))
+        (is (not (str/includes? err "\r")))
+        (is (str/includes? err
+                           "\\u000doklch(0.7 0.4 150) is outside sRGB"))))
+    (testing "invalid color errors sanitize stderr and keep multi-line hints"
+      (let [{:keys [exit out err]}
+            (run {:stdin (str ansi-payload "\n")} "info" "-" "--no-color")]
+        (is (= [2 ""] [exit out]))
+        (is (not (str/includes? err "\u001b")))
+        (is (str/includes? err "\\u001b[31mMARKER\\u001b[0m"))
+        (is (str/includes? err "\nAccepted colors:"))))
+    (testing "unknown command errors sanitize control bytes"
+      (let [{:keys [exit out err]} (run ansi-payload)]
+        (is (= [2 ""] [exit out]))
+        (is (not (str/includes? err "\u001b")))
+        (is (str/includes? err "\\u001b[31mMARKER\\u001b[0m"))))))

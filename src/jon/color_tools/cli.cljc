@@ -736,6 +736,9 @@
       :else
       (run-command! (find-command word) (vec more) opts process))))
 
+(defn- sanitize-multiline [s]
+  (str/join "\n" (map out/escape-control-chars (str/split s #"\n" -1))))
+
 (defn run!
   "Run the CLI, reading stdin or generating random colors when requested.
    `argv` is the argument vector. `process` describes the
@@ -754,16 +757,21 @@
                    (dispatch! argv process))]
       (assoc result :err
              (str (:err result)
-                  (str/join (map #(str program ": warning: " % "\n")
+                  (str/join (map #(str program ": warning: "
+                                       (out/escape-control-chars %) "\n")
                                  (distinct @warnings))))))
     (catch #?(:clj Throwable :cljs :default) e
       {:exit exit-usage
        :out ""
        :err (str program ": "
                  (if (parse/usage-error? e)
-                   (str (ex-message e)
-                        (some->> (:hint (ex-data e)) (str "\n")))
-                   (str "unexpected error: " (or (ex-message e) (str e))))
+                   (str (out/escape-control-chars (ex-message e))
+                        (some->> (:hint (ex-data e))
+                                 sanitize-multiline
+                                 (str "\n")))
+                   (str "unexpected error: "
+                        (out/escape-control-chars
+                         (or (ex-message e) (str e)))))
                  "\n")})))
 
 (def run
