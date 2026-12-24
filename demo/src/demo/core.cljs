@@ -155,6 +155,10 @@
                   (.removeChild js/document.body el)
                   (show-toast! (str "Copied " text)))))))
 
+(defn- swatch-button
+  [attrs & children]
+  (into [:button (merge {:type "button"} attrs)] children))
+
 (defn copyable-color [color-val]
   (let [format (:format @state)
         hex (if (string? color-val) color-val (color/->hex color-val))
@@ -591,20 +595,24 @@
                 :on-change #(swap! state assoc-in [:tst :base] (-> % .-target .-value))}]]
       [:div.tst-grid
        (doall
-        (for [[title colors] [["Tints (Lighter)" tints]
-                              ["Shades (Darker)" shades]
-                              ["Tones (Less Saturated)" tones]]]
+        (for [[title label colors] [["Tints (Lighter)" "tint" tints]
+                                    ["Shades (Darker)" "shade" shades]
+                                    ["Tones (Less Saturated)" "tone" tones]]]
           ^{:key title}
           [:div.tst-section
            [:h4 title]
            [:div.tst-swatches
             (doall (map-indexed (fn [i c]
-                                  ^{:key i}
-                                  [:div.tst-swatch
-                                   {:style {:background c :color (color/get-contrast-text c)}
-                                    :on-click #(copy-to-clipboard (.toUpperCase c))
-                                    :title (str "Click to copy " (.toUpperCase c))}
-                                   (str (* (inc i) 10) "%")])
+                                  (let [pct (str (* (inc i) 10) "%")
+                                        hex (.toUpperCase c)]
+                                    ^{:key i}
+                                    [swatch-button
+                                     {:class "tst-swatch"
+                                      :style {:background c :color (color/get-contrast-text c)}
+                                      :on-click #(copy-to-clipboard hex)
+                                      :title (str "Click to copy " hex)
+                                      :aria-label (str "Copy " pct " " label " " hex)}
+                                     pct]))
                                 colors))]]))]]]))
 
 (defn gradient-section []
@@ -747,10 +755,13 @@
        (doall (map (fn [{:keys [name kelvin]}]
                      (let [p-hex (color/kelvin->hex kelvin)]
                        ^{:key name}
-                       [:div.kelvin-preset {:on-click #(swap! state assoc-in [:kelvin :temp] kelvin)}
-                        [:div.kelvin-preset-swatch {:style {:background p-hex}}]
+                       [swatch-button
+                        {:class "kelvin-preset"
+                         :on-click #(swap! state assoc-in [:kelvin :temp] kelvin)}
+                        [:span.kelvin-preset-swatch {:style {:background p-hex}
+                                                     :aria-hidden "true"}]
                         [:strong name]
-                        [:div (str kelvin "K")]]))
+                        [:span.kelvin-preset-value (str kelvin "K")]]))
                    presets))]]]))
 
 (defn- contrast-row [tokens bg-key fg-key label]
@@ -1018,15 +1029,18 @@
          [:div.palette-display
           (doall (map-indexed
                   (fn [i hex]
-                    (let [text-color (color/get-contrast-text hex)]
+                    (let [upper-hex (.toUpperCase hex)
+                          text-color (color/get-contrast-text hex)]
                       ^{:key i}
-                      [:div.palette-swatch
-                       {:style {:background hex :color text-color}
-                        :on-click #(copy-to-clipboard (.toUpperCase hex))
-                        :title "Click to copy"}
-                       [:div.palette-swatch__copy (:clipboard icons)]
-                       [:div.palette-swatch__label
-                        [:span.palette-swatch__hex (.toUpperCase hex)]]]))
+                      [swatch-button
+                       {:class "palette-swatch"
+                        :style {:background hex :color text-color}
+                        :on-click #(copy-to-clipboard upper-hex)
+                        :title (str "Click to copy " upper-hex)
+                        :aria-label (str "Copy color " upper-hex)}
+                       [:span.palette-swatch__copy {:aria-hidden "true"} (:clipboard icons)]
+                       [:span.palette-swatch__label
+                        [:span.palette-swatch__hex upper-hex]]]))
                   colors))]
          [:div.palette-export
           [:button.btn.btn-secondary
