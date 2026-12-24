@@ -38,7 +38,9 @@
 
 (defn- warn-clipped! [{:keys [input color in-gamut?]}]
   (when (false? in-gamut?)
-    (*warn* (str input " is outside sRGB; clamped to " (ct/->hex color)))))
+    (*warn* (str (out/escape-control-chars input)
+                 " is outside sRGB; clamped to "
+                 (ct/->hex color)))))
 
 (defn- checked-color!
   "Parse a color and warn when it had to be clamped into sRGB."
