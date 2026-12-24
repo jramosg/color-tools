@@ -862,16 +862,20 @@
 ;; Contrast and Accessibility
 ;; =============================================================================
 
+(defn- to-linear-rgb
+  "Remove sRGB gamma encoding from a channel in the 0-1 range."
+  [c]
+  (if (<= c 0.04045)
+    (/ c 12.92)
+    (Math/pow (/ (+ c 0.055) 1.055) 2.4)))
+
 (defn luminance
   "Calculate relative luminance of a color"
   [color]
-  (let [rgb (->rgb color)
-        [r g b] (map #(let [val (/ % 255)]
-                        (if (<= val 0.04045)
-                          (/ val 12.92)
-                          (Math/pow (/ (+ val 0.055) 1.055) 2.4)))
-                     rgb)]
-    (+ (* 0.2126 r) (* 0.7152 g) (* 0.0722 b))))
+  (let [[r g b] (->rgb color)]
+    (+ (* 0.2126 (to-linear-rgb (/ r 255.0)))
+       (* 0.7152 (to-linear-rgb (/ g 255.0)))
+       (* 0.0722 (to-linear-rgb (/ b 255.0))))))
 
 (defn- contrast-ratio-from-luminances
   "WCAG contrast ratio from two precomputed relative luminances."
@@ -928,18 +932,24 @@
      (throw (ex-info "Unknown contrast method" {:method method})))
    (let [threshold (when (or level (= prefer :first))
                      (contrast-threshold level))]
-     (case prefer
-       :first (first (filter #(>= (raw-contrast-ratio background %) threshold)
-                             candidates))
-       :best (first
-              (reduce (fn [[_ best-ratio :as best] candidate]
-                        (let [ratio (raw-contrast-ratio background candidate)]
-                          (if (and (> ratio best-ratio)
-                                   (or (nil? threshold) (>= ratio threshold)))
-                            [candidate ratio]
-                            best)))
-                      [nil 0] candidates))
-       (throw (ex-info "Unknown candidate preference" {:prefer prefer}))))))
+     (when-not (or (= prefer :first) (= prefer :best))
+       (throw (ex-info "Unknown candidate preference" {:prefer prefer})))
+     (when (seq candidates)
+       (let [bg-lum (luminance background)]
+         (case prefer
+           :first (first (filter #(>= (contrast-ratio-from-luminances
+                                       bg-lum (luminance %))
+                                      threshold)
+                                 candidates))
+           :best (first
+                  (reduce (fn [[_ best-ratio :as best] candidate]
+                            (let [ratio (contrast-ratio-from-luminances
+                                         bg-lum (luminance candidate))]
+                              (if (and (> ratio best-ratio)
+                                       (or (nil? threshold) (>= ratio threshold)))
+                                [candidate ratio]
+                                best)))
+                          [nil 0] candidates))))))))
 
 (defn find-accessible-color
   "Find the variant of `target-color` nearest to it in lightness that meets
@@ -1006,8 +1016,9 @@
   ([background-color] (get-contrast-text background-color :aa))
   ([background-color level]
    (let [threshold (contrast-threshold level)
-         white-ratio (raw-contrast-ratio background-color "#ffffff")
-         black-ratio (raw-contrast-ratio background-color "#000000")]
+         bg-lum (luminance background-color)
+         white-ratio (contrast-ratio-from-luminances bg-lum 1.0)
+         black-ratio (contrast-ratio-from-luminances bg-lum 0.0)]
      (cond
        (>= white-ratio threshold) "#ffffff"
        (>= black-ratio threshold) "#000000"
@@ -1119,8 +1130,9 @@
   "The highest contrast any text color can have on `background`: that of
    black or of white, whichever is greater."
   [background]
-  (max (raw-contrast-ratio background "#000000")
-       (raw-contrast-ratio background "#ffffff")))
+  (let [bg-lum (luminance background)]
+    (max (contrast-ratio-from-luminances bg-lum 0.0)
+         (contrast-ratio-from-luminances bg-lum 1.0))))
 
 (defn- readable-surface
   "Move a generated surface toward `toward`, in small steps, until some
@@ -1588,13 +1600,6 @@
 ;; =============================================================================
 ;; Perceptual Color Difference (Delta E)
 ;; =============================================================================
-
-(defn- to-linear-rgb
-  "Remove sRGB gamma encoding from a channel in the 0-1 range."
-  [c]
-  (if (<= c 0.04045)
-    (/ c 12.92)
-    (Math/pow (/ (+ c 0.055) 1.055) 2.4)))
 
 (defn- rgb->xyz
   "CIE 1931 XYZ of an sRGB vector, with the Y of white at 1. The matrix
