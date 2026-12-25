@@ -213,7 +213,7 @@
           "oklab        oklab(0.6531 -0.0618 -0.1197)"
           "oklch        oklch(0.6531 0.1347 242.6867)"
           "alpha        1"
-          "name         teal"
+          "name         dodgerblue"
           "luminance    0.283"
           "brightness   130"
           "dark         false"
@@ -238,7 +238,11 @@
     "#3498db" "rgba" "rgba(52, 152, 219, 1)"
     "#3498db" "hsl" "hsl(204.0719, 69.8745%, 53.1373%)"
     "#3498db" "hsv" "hsv(204.0719, 76.2557%, 85.8824%)"
-    "#3498db" "name" "teal"
+    "#3498db" "name" "dodgerblue"
+    "cornflowerblue" "hex" "#6495ed"
+    "rebeccapurple" "hex" "#663399"
+    "transparent" "rgba" "rgba(0, 0, 0, 0)"
+    "#ff0088cc" "rgba" "rgba(255, 0, 136, 0.8)"
     "white" "kelvin" "6503K"
     "red" "kelvin" "none"
     "hsl(204, 70%, 53%)" "hex" "#3398db"
@@ -287,12 +291,13 @@
       (is (str/includes? out "error   expected hex, got name")))))
 
 (deftest name-test
-  (is (= "teal\n" (out "name" "#3498db")))
+  (is (= "dodgerblue\n" (out "name" "#3498db")))
   (is (= "red\nnavy\n" (out "name" "#fe0000" "#000081")))
-  (is (= ["black    #000000" "blue     #0000ff"] (take 2 (lines "names"))))
-  (is (= 19 (count (lines "names"))))
+  (is (= ["aliceblue             #f0f8ff" "antiquewhite          #faebd7"]
+         (take 2 (lines "names"))))
+  (is (= 148 (count (lines "names"))))
   (is (str/includes? (out "names" "--to" "rgb" "--json")
-                     "\"navy\": [0, 0, 128]")))
+                     "\"rebeccapurple\": [102, 51, 153]")))
 
 (deftest gamut-test
   (is (= ["input     #3498db"

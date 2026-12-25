@@ -287,28 +287,16 @@
                                   (alpha-of alpha)))))))))
 
 (defn- library-color
-  "Colors the library parses itself: hex and names. rgb() goes through
-   function-color, which checks the range of each channel."
+  "Colors the library parses itself: hex (including #rgba and #rrggbbaa)
+   and CSS named colors. Functional notations go through function-color,
+   which reports specific range and unit errors."
   [s]
   (cond
     (ct/valid-hex? s)
     {:format :hex :color (ct/color-from-hex s)}
 
     (ct/name->hex s)
-    {:format :name :color (ct/color-from-hex (ct/name->hex s))}))
-
-(defn- alpha-hex-color
-  "CSS hex with an alpha channel: #rgba or #rrggbbaa. The # is required,
-   so that 4 and 8 digit numbers are not read as colors."
-  [s]
-  (when-let [[_ digits] (re-matches #"^#([0-9a-fA-F]{8}|[0-9a-fA-F]{4})$" s)]
-    (let [short? (= 4 (count digits))
-          rgb-length (if short? 3 6)
-          alpha (subs digits rgb-length)
-          alpha-byte (ct/parse-int (cond->> alpha short? (str alpha)) 16)]
-      {:format :hex
-       :color (ct/with-alpha (ct/color-from-hex (subs digits 0 rgb-length))
-                (/ alpha-byte 255.0))})))
+    {:format :name :color (ct/color s)}))
 
 (defn- kelvin-color [s]
   (when-let [[_ n] (re-matches #"(?i)(\d+(?:\.\d+)?)\s*k" s)]
@@ -333,7 +321,6 @@
   (let [s (str/trim input)]
     (try
       (assoc (or (library-color s)
-                 (alpha-hex-color s)
                  (kelvin-color s)
                  (function-color s)
                  (bare-color s)

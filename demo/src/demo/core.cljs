@@ -293,6 +293,7 @@
 (def converter-format-options
   [{:value "auto" :label "Auto"}
    {:value "hex" :label "HEX"}
+   {:value "name" :label "NAME"}
    {:value "rgb" :label "RGB"}
    {:value "rgba" :label "RGBA"}
    {:value "hsl" :label "HSL"}
@@ -359,7 +360,13 @@
 
 (defn- parse-as-hex [input]
   (when (color/valid-hex? input)
-    (converter-result (color/hex->rgb input) 1 "HEX")))
+    (let [[r g b a] (color/hex->rgba input)]
+      (converter-result [r g b] a "HEX"))))
+
+(defn- parse-as-name [input]
+  (when-let [hex (color/name->hex input)]
+    (let [[r g b a] (color/hex->rgba hex)]
+      (converter-result [r g b] a "NAME"))))
 
 (defn- parse-as-rgb [input]
   (let [rgb (if (color/valid-css-rgb? input)
@@ -458,12 +465,15 @@
                                 parse-fn))
                             prefixed-parsers)]
       (parse-fn input)
-      (or (parse-as-hex input)
+      (or (parse-as-name input)
+          (parse-as-hex input)
           (parse-as-rgb input)))))
 
 (defn- parse-color-input [input format]
   (let [trimmed (str/trim input)
-        parse-by-format (into {"hex" parse-as-hex} prefixed-parsers)]
+        parse-by-format (into {"hex" parse-as-hex
+                               "name" parse-as-name}
+                              prefixed-parsers)]
     (try
       (if (= "auto" format)
         (parse-auto trimmed)
@@ -574,7 +584,7 @@
            [:strong (if (str/blank? input)
                       "Paste a color to convert"
                       "Not a valid color")]
-           [:span "Try HEX, RGB, RGBA, HSL, HSV, OKLAB, or OKLCH."]])]]
+           [:span "Try HEX, NAME, RGB, RGBA, HSL, HSV, OKLAB, or OKLCH."]])]]
       (when result
         [:div.converter-output-grid
          [converter-output "HEX" (.toUpperCase hex)]

@@ -38,7 +38,7 @@
       :lab "lab(60.157 -6.096 -42.2295)"
       :oklab "oklab(0.6531 -0.0618 -0.1197)"
       :oklch "oklch(0.6531 0.1347 242.6867)"
-      :name "teal"))
+      :name "dodgerblue"))
   (testing "kelvin, with and without a temperature"
     (is (= "6503K\n" (text (ct/color "#ffffff") {:to :kelvin})))
     (is (= "none\n" (text (ct/color "#ff0000") {:to :kelvin}))))
