@@ -79,7 +79,13 @@
     :alpha {:base "#ffffff" :overlay default-color :alpha-base 100 :alpha-overlay 50}
     :delta {:color1 "#ff0000" :color2 "#fe0101"}
     :kelvin {:temp 6500}
-    :theme-generator {:base default-color :mode "light" :level "aa"}
+    :theme-generator {:base default-color
+                      :mode "light"
+                      :level "aa"
+                      :export-format "css"
+                      :color-format "hex"
+                      :prefix "ct"
+                      :include-both? false}
     :contrast {:bg default-color :fg "#ffffff"}
     :harmony {:base default-color}
     :palette (with-palette-colors {:base default-color :strategy "analogous" :count 6})}))
@@ -143,6 +149,9 @@
                   [:circle {:cx "12" :cy "12" :r "2"}]]]
    :clipboard [icon [:g [:path {:d "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"}]
                      [:rect {:x "8" :y "2" :width "8" :height "4" :rx "1" :ry "1"}]]]
+   :download [icon [:g [:path {:d "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}]
+                    [:polyline {:points "7 10 12 15 17 10"}]
+                    [:line {:x1 "12" :y1 "15" :x2 "12" :y2 "3"}]]]
    :box [icon [:g [:path {:d "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"}]
                [:polyline {:points "3.27 6.96 12 12.01 20.73 6.96"}]
                [:line {:x1 "12" :y1 "22.08" :x2 "12" :y2 "12"}]]]
@@ -165,18 +174,20 @@
   (reset! toast msg)
   (reset! toast-timeout (js/setTimeout #(reset! toast nil) 1800)))
 
-(defn copy-to-clipboard [text]
-  (-> (js/navigator.clipboard.writeText text)
-      (.then #(show-toast! (str "Copied " text)))
-      (.catch (fn [_]
-                ;; fallback for non-HTTPS
-                (let [el (js/document.createElement "textarea")]
-                  (set! (.-value el) text)
-                  (.appendChild js/document.body el)
-                  (.select el)
-                  (js/document.execCommand "copy")
-                  (.removeChild js/document.body el)
-                  (show-toast! (str "Copied " text)))))))
+(defn copy-to-clipboard
+  ([text] (copy-to-clipboard text (str "Copied " text)))
+  ([text toast-msg]
+   (-> (js/navigator.clipboard.writeText text)
+       (.then #(show-toast! toast-msg))
+       (.catch (fn [_]
+                 ;; fallback for non-HTTPS
+                 (let [el (js/document.createElement "textarea")]
+                   (set! (.-value el) text)
+                   (.appendChild js/document.body el)
+                   (.select el)
+                   (js/document.execCommand "copy")
+                   (.removeChild js/document.body el)
+                   (show-toast! toast-msg)))))))
 
 (defn- swatch-button
   [attrs & children]
@@ -811,32 +822,270 @@
        [:span.token-dot {:style {:background fg}}]]]
      [:strong.token-contrast-row__ratio (str ratio ":1")]]))
 
-(defn- token-chip [tokens label k]
-  (let [hex (get tokens k)]
-    [:button.token-chip
-     {:type "button"
-      :on-click #(copy-to-clipboard (.toUpperCase hex))
-      :title (str "Copy " label " token")
-      :aria-label (str "Copy " label " token " hex)}
-     [:span.token-chip__swatch {:style {:background hex}}]
-     [:span.token-chip__label label]
-     [:code.token-chip__hex (.toUpperCase hex)]]))
-
-(defn- css-vars-text [tokens]
-  (let [css-vars (color/theme->css-vars tokens)]
-    (str ":root {\n"
-         (str/join "\n"
-                   (map (fn [[k v]] (str "  " k ": " v ";"))
-                        (sort-by key css-vars)))
-         "\n}")))
+(def theme-role-tokens
+  [["Background" :background]
+   ["On Background" :on-background]
+   ["Surface" :surface]
+   ["On Surface" :on-surface]
+   ["Muted" :muted]
+   ["On Muted" :on-muted]
+   ["Primary" :primary]
+   ["On Primary" :on-primary]
+   ["Secondary" :secondary]
+   ["On Secondary" :on-secondary]
+   ["Accent" :accent]
+   ["On Accent" :on-accent]
+   ["Border" :border]
+   ["Focus Ring" :focus-ring]])
 
 (def theme-scale-steps [:50 :100 :200 :300 :400 :500 :600 :700 :800 :900])
 
+(def theme-export-tabs
+  [{:id "css" :label "CSS Variables" :filename "theme.css" :mime "text/css;charset=utf-8"}
+   {:id "tailwind" :label "Tailwind v4" :filename "theme.css" :mime "text/css;charset=utf-8"}
+   {:id "scss" :label "SCSS" :filename "theme.scss" :mime "text/x-scss;charset=utf-8"}
+   {:id "json" :label "JSON" :filename "theme.json" :mime "application/json;charset=utf-8"}])
+
+(def theme-color-formats
+  [{:value "hex" :label "HEX"}
+   {:value "oklch" :label "OKLCH"}
+   {:value "rgb" :label "RGB"}
+   {:value "hsl" :label "HSL"}])
+
+(defn- sanitize-prefix
+  "Normalize user prefix input to valid CSS/SCSS identifier characters,
+   falling back to \"ct\" when empty."
+  [raw]
+  (let [cleaned (-> (or raw "")
+                    str/trim
+                    (str/replace #"[^A-Za-z0-9_-]+" "-")
+                    (str/replace #"-{2,}" "-")
+                    (str/replace #"^-+|-+$" ""))]
+    (cond
+      (str/blank? cleaned) "ct"
+      (re-matches #"^[0-9].*" cleaned) (str "ct-" cleaned)
+      :else cleaned)))
+
+(defn- format-theme-color
+  "Format a hex color string into valid CSS syntax for the chosen color format."
+  [hex color-format]
+  (case color-format
+    "oklch" (format-oklch (color/rgb->oklch (color/->rgb hex)))
+    "rgb" (format-rgb (color/->rgb hex))
+    "hsl" (let [[h s l] (color/round-coords
+                         (color/rgb->hsl (color/->rgb hex) {:full-precision? true})
+                         {:decimal-places 2})]
+            (str "hsl(" h ", " s "%, " l "%)"))
+    (.toUpperCase (color/->hex hex))))
+
+(defn- ordered-css-var-lines
+  "Format CSS custom properties from `color/theme->css-vars` in canonical
+   role-token and scale order."
+  [theme prefix color-format include-scale?]
+  (let [css-prefix (str "--" prefix "-")
+        css-vars (color/theme->css-vars theme {:prefix css-prefix})
+        role-lines (for [[_ k] theme-role-tokens
+                         :let [var-name (str css-prefix (name k))
+                               hex (get css-vars var-name)]
+                         :when hex]
+                     (str "  " var-name ": " (format-theme-color hex color-format) ";"))
+        scale-lines (when include-scale?
+                      (for [k theme-scale-steps
+                            :let [var-name (str css-prefix "scale-" (name k))
+                                  hex (get css-vars var-name)]
+                            :when hex]
+                        (str "  " var-name ": " (format-theme-color hex color-format) ";")))]
+    (if (seq scale-lines)
+      (str (str/join "\n" role-lines)
+           "\n\n  /* Scale */\n"
+           (str/join "\n" scale-lines))
+      (str/join "\n" role-lines))))
+
+(defn- export-css-vars
+  [tokens dark-tokens prefix color-format include-both?]
+  (let [base-block (str ":root {\n"
+                        (ordered-css-var-lines tokens prefix color-format true)
+                        "\n}")]
+    (if include-both?
+      (str base-block
+           "\n\n@media (prefers-color-scheme: dark) {\n  :root {\n"
+           (str/join "\n"
+                     (map #(str "  " %)
+                          (str/split-lines
+                           (ordered-css-var-lines dark-tokens prefix color-format false))))
+           "\n  }\n}")
+      base-block)))
+
+(defn- tailwind-role-lines
+  [theme prefix color-format indent]
+  (for [[_ k] theme-role-tokens
+        :let [hex (get theme k)]
+        :when hex]
+    (str indent "--color-" prefix "-" (name k) ": " (format-theme-color hex color-format) ";")))
+
+(defn- export-tailwind-v4
+  [tokens dark-tokens prefix color-format include-both?]
+  (let [scale (:scale tokens)
+        role-lines (tailwind-role-lines tokens prefix color-format "  ")
+        scale-lines (for [k theme-scale-steps
+                          :let [hex (get scale k)]
+                          :when hex]
+                      (str "  --color-" prefix "-" (name k) ": " (format-theme-color hex color-format) ";"))
+        theme-block (str "@theme {\n"
+                         (str/join "\n" role-lines)
+                         "\n\n  /* Scale */\n"
+                         (str/join "\n" scale-lines)
+                         "\n}")]
+    (if include-both?
+      (str theme-block
+           "\n\n@media (prefers-color-scheme: dark) {\n  :root {\n"
+           (str/join "\n" (tailwind-role-lines dark-tokens prefix color-format "    "))
+           "\n  }\n}")
+      theme-block)))
+
+(defn- scss-map-block
+  [var-name entries]
+  (str "$" var-name ": (\n"
+       (str/join "\n"
+                 (map (fn [[k v]] (str "  \"" k "\": " v ",")) entries))
+       "\n);"))
+
+(defn- export-scss
+  [tokens dark-tokens prefix color-format include-both?]
+  (let [scale (:scale tokens)
+        scale-entries (for [k theme-scale-steps
+                            :let [hex (get scale k)]
+                            :when hex]
+                        [(name k) (format-theme-color hex color-format)])]
+    (if include-both?
+      (let [role-entries (fn [theme]
+                           (for [[_ k] theme-role-tokens
+                                 :let [hex (get theme k)]
+                                 :when hex]
+                             [(name k) (format-theme-color hex color-format)]))]
+        (str (scss-map-block (str prefix "-light") (role-entries tokens))
+             "\n\n"
+             (scss-map-block (str prefix "-dark") (role-entries dark-tokens))
+             "\n\n"
+             (scss-map-block (str prefix "-scale") scale-entries)))
+      (let [role-lines (for [[_ k] theme-role-tokens
+                             :let [hex (get tokens k)]
+                             :when hex]
+                         (str "$" prefix "-" (name k) ": " (format-theme-color hex color-format) ";"))
+            scale-lines (for [[step val] scale-entries]
+                          (str "$" prefix "-scale-" step ": " val ";"))]
+        (str (str/join "\n" role-lines)
+             "\n\n// Scale\n"
+             (str/join "\n" scale-lines))))))
+
+(defn- ordered-js-object
+  "Build a JS object preserving insertion order of `[k v]` pairs."
+  [entries]
+  (let [obj #js {}]
+    (doseq [[k v] entries]
+      (aset obj k v))
+    obj))
+
+(defn- export-json
+  [tokens dark-tokens prefix color-format include-both? mode level]
+  (let [role-obj (fn [theme]
+                   (ordered-js-object
+                    (for [[_ k] theme-role-tokens
+                          :let [hex (get theme k)]
+                          :when hex]
+                      [(name k) (format-theme-color hex color-format)])))
+        scale-obj (ordered-js-object
+                   (for [k theme-scale-steps
+                         :let [hex (get (:scale tokens) k)]
+                         :when hex]
+                     [(name k) (format-theme-color hex color-format)]))
+        payload (if include-both?
+                  (ordered-js-object
+                   [["prefix" prefix]
+                    ["mode" "both"]
+                    ["level" level]
+                    ["format" color-format]
+                    ["light" (role-obj tokens)]
+                    ["dark" (role-obj dark-tokens)]
+                    ["scale" scale-obj]])
+                  (ordered-js-object
+                   [["prefix" prefix]
+                    ["mode" mode]
+                    ["level" level]
+                    ["format" color-format]
+                    ["tokens" (role-obj tokens)]
+                    ["scale" scale-obj]]))]
+    (js/JSON.stringify payload nil 2)))
+
+(defn- generate-theme-export
+  [{:keys [base mode level export-format color-format prefix include-both?]}]
+  (let [norm-prefix (sanitize-prefix prefix)
+        level-kw (keyword level)
+        primary-tokens (if include-both?
+                         (color/accessible-theme base {:mode :light :level level-kw})
+                         (color/accessible-theme base {:mode (keyword mode) :level level-kw}))
+        dark-tokens (when include-both?
+                      (color/accessible-theme base {:mode :dark :level level-kw}))]
+    (case export-format
+      "tailwind" (export-tailwind-v4 primary-tokens dark-tokens norm-prefix color-format include-both?)
+      "scss" (export-scss primary-tokens dark-tokens norm-prefix color-format include-both?)
+      "json" (export-json primary-tokens dark-tokens norm-prefix color-format include-both? mode level)
+      (export-css-vars primary-tokens dark-tokens norm-prefix color-format include-both?))))
+
+(defn- download-file!
+  "Trigger a client-side file download via Blob and object URL."
+  [content filename mime]
+  (let [blob (js/Blob. #js [content] #js {:type mime})
+        url (.createObjectURL js/URL blob)
+        link (js/document.createElement "a")]
+    (set! (.-href link) url)
+    (set! (.-download link) filename)
+    (set! (.. link -style -display) "none")
+    (.appendChild js/document.body link)
+    (.click link)
+    (.removeChild js/document.body link)
+    (js/setTimeout #(.revokeObjectURL js/URL url) 1000)
+    (show-toast! (str "Downloaded " filename))))
+
+(defn- token-chip [tokens label k color-format]
+  (let [hex (get tokens k)
+        formatted (format-theme-color hex color-format)]
+    [:button.token-chip
+     {:type "button"
+      :on-click #(copy-to-clipboard formatted)
+      :title (str "Copy " label ": " formatted)
+      :aria-label (str "Copy " label " token " formatted)}
+     [:span.token-chip__head
+      [:span.token-chip__swatch {:style {:background hex}
+                                 :aria-hidden "true"}]
+      [:span.token-chip__label label]]
+     [:code.token-chip__hex formatted]]))
+
+(defn- handle-export-tab-keydown [e active-id]
+  (let [tab-ids (mapv :id theme-export-tabs)
+        idx (.indexOf tab-ids active-id)
+        next-idx (case (.-key e)
+                   "ArrowRight" (mod (inc idx) (count tab-ids))
+                   "ArrowLeft" (mod (dec idx) (count tab-ids))
+                   "Home" 0
+                   "End" (dec (count tab-ids))
+                   nil)]
+    (when (some? next-idx)
+      (.preventDefault e)
+      (let [next-id (nth tab-ids next-idx)]
+        (swap! state assoc-in [:theme-generator :export-format] next-id)
+        (when-let [el (js/document.getElementById (str "theme-export-tab-" next-id))]
+          (.focus el))))))
+
 (defn theme-generator-section []
-  (let [{:keys [base mode level]} @theme-generator-cursor
+  (let [{:keys [base mode level export-format color-format prefix include-both?] :as tg}
+        @theme-generator-cursor
         tokens (color/accessible-theme base {:mode (keyword mode)
                                              :level (keyword level)})
         scale (:scale tokens)
+        active-tab (or (some #(when (= (:id %) export-format) %) theme-export-tabs)
+                       (first theme-export-tabs))
+        export-code (generate-theme-export tg)
         preview-style {:background (:background tokens)
                        :color (:on-background tokens)}
         primary-style {:background (:primary tokens)
@@ -878,30 +1127,95 @@
          "Primary, secondary, accent, surfaces, text, borders, focus, "
          "and scale tokens are calculated together."]
         [:div.theme-preview__actions
-         [:button.theme-preview__button {:style primary-style} "Primary"]
-         [:button.theme-preview__button {:style secondary-style} "Secondary"]
-         [:button.theme-preview__button {:style accent-style} "Accent"]]]]
-      [:div.token-grid
-       [:div.token-card
-        [:div.token-card__header
-         [:h4 "Role Tokens"]
-         [:span "Click to copy"]]
-        [:div.token-list
-         (doall
-          (for [[label k] [["Background" :background]
-                           ["Surface" :surface]
-                           ["Primary" :primary]
-                           ["Secondary" :secondary]
-                           ["Accent" :accent]
-                           ["Focus" :focus-ring]]]
-            ^{:key label}
-            [token-chip tokens label k]))]]
-       [:div.token-card
-        [:div.token-card__header
-         [:h4 "Contrast Pairs"]
-         [:span (str/upper-case level)]]
+         [:button.theme-preview__button {:type "button" :style primary-style} "Primary"]
+         [:button.theme-preview__button {:type "button" :style secondary-style} "Secondary"]
+         [:button.theme-preview__button {:type "button" :style accent-style} "Accent"]]]]
+      [:div.token-card.token-card--roles
+       [:div.token-card__header
+        [:h4 "Role Tokens"]
+        [:span "14 semantic tokens · Click to copy"]]
+       [:div.token-list
+        (doall
+         (for [[label k] theme-role-tokens]
+           ^{:key k}
+           [token-chip tokens label k color-format]))]]
+      [:div.theme-export-panel
+       [:div.theme-export-tabs
+        {:role "tablist"
+         :aria-label "Export format"}
+        (doall
+         (for [{:keys [id label]} theme-export-tabs
+               :let [selected? (= id (:id active-tab))]]
+           ^{:key id}
+           [:button.theme-export-tab
+            {:id (str "theme-export-tab-" id)
+             :type "button"
+             :role "tab"
+             :aria-selected (str selected?)
+             :aria-controls "theme-export-tabpanel"
+             :tab-index (if selected? 0 -1)
+             :class (when selected? "is-active")
+             :on-click #(swap! state assoc-in [:theme-generator :export-format] id)
+             :on-key-down #(handle-export-tab-keydown % (:id active-tab))}
+            label]))]
+       [:div.theme-export-toolbar
+        [:div.theme-export-toolbar__group
+         [:div.theme-export-field
+          [:label {:for "theme-export-prefix"} "Prefix:"]
+          [:input#theme-export-prefix.theme-export-prefix
+           {:type "text"
+            :value prefix
+            :placeholder "ct"
+            :spell-check false
+            :aria-label "Custom token prefix"
+            :on-change #(swap! state assoc-in
+                               [:theme-generator :prefix]
+                               (-> % .-target .-value))}]]
+         [:div.theme-export-field
+          [:label {:for "theme-export-color-format"} "Color Format:"]
+          [:select#theme-export-color-format.theme-export-select
+           {:value color-format
+            :on-change #(swap! state assoc-in
+                               [:theme-generator :color-format]
+                               (-> % .-target .-value))}
+           (doall
+            (for [{:keys [value label]} theme-color-formats]
+              ^{:key value}
+              [:option {:value value} label]))]]]
+        [:div.theme-export-toggle
+         [:span#theme-export-both-label.theme-export-toggle__label "Light + Dark"]
+         [:button.theme-export-switch
+          {:type "button"
+           :role "switch"
+           :aria-checked (str (boolean include-both?))
+           :aria-labelledby "theme-export-both-label"
+           :class (when include-both? "is-checked")
+           :on-click #(swap! state update-in [:theme-generator :include-both?] not)}
+          [:span.theme-export-switch__knob {:aria-hidden "true"}]]]]
+       [:div#theme-export-tabpanel.theme-export-body
+        {:role "tabpanel"
+         :aria-labelledby (str "theme-export-tab-" (:id active-tab))}
+        [:pre.theme-export-preview
+         {:tab-index 0
+          :aria-label (str (:label active-tab) " code preview")}
+         [:code export-code]]
+        [:div.theme-export-actions
+         [:button.btn.btn-secondary
+          {:type "button"
+           :on-click #(download-file! export-code (:filename active-tab) (:mime active-tab))}
+          (:download icons) "Download File"]
+         [:button.btn.btn-primary
+          {:type "button"
+           :on-click #(copy-to-clipboard export-code (str "Copied " (:label active-tab)))}
+          (:clipboard icons) "Copy Code"]]]]
+      [:div.token-card.token-card--contrast
+       [:div.token-card__header
+        [:h4 "Contrast Pairs"]
+        [:span (str/upper-case level)]]
+       [:div.token-contrast-grid
         [contrast-row tokens :background :on-background "Background"]
         [contrast-row tokens :surface :on-surface "Surface"]
+        [contrast-row tokens :muted :on-muted "Muted"]
         [contrast-row tokens :primary :on-primary "Primary"]
         [contrast-row tokens :secondary :on-secondary "Secondary"]
         [contrast-row tokens :accent :on-accent "Accent"]]]
@@ -918,13 +1232,9 @@
              [:button.theme-scale__swatch
               {:type "button"
                :style {:background hex :color (color/get-contrast-text hex)}
-               :on-click #(copy-to-clipboard (.toUpperCase hex))}
+               :on-click #(copy-to-clipboard (format-theme-color hex color-format))}
               [:span.theme-scale__step (name k)]
-              [:code.theme-scale__hex (.toUpperCase hex)]])))]]
-      [:div.palette-export
-       [:button.btn.btn-primary
-        {:on-click #(copy-to-clipboard (css-vars-text tokens))}
-        (:clipboard icons) "Copy CSS Variables"]]]]))
+              [:code.theme-scale__hex (.toUpperCase hex)]])))]]]]))
 
 (defn contrast-section []
   (let [{:keys [bg fg]} @contrast-cursor
