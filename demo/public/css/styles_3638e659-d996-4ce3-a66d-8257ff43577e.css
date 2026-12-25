@@ -86,7 +86,8 @@
   --focus-ring-halo: #f8f9f8;
 }
 
-[data-theme="light"] .alpha-swatch {
+[data-theme="light"] .alpha-swatch,
+[data-theme="light"] .converter-preview {
   background-image:
     linear-gradient(45deg, #d4d4d4 25%, transparent 25%),
     linear-gradient(-45deg, #d4d4d4 25%, transparent 25%),
@@ -709,17 +710,49 @@ main.container {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 0.2rem;
-  padding: 1rem;
+  padding: 0.75rem;
   box-shadow: var(--shadow-md);
   position: relative;
   overflow: hidden;
+  background-color: var(--bg-base);
+  background-image:
+    linear-gradient(45deg, #2a2a2a 25%, transparent 25%),
+    linear-gradient(-45deg, #2a2a2a 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2a2a2a 75%),
+    linear-gradient(-45deg, transparent 75%, #2a2a2a 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0px;
+}
+
+.converter-preview__fill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.converter-preview__meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-overlay);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(4px);
 }
 
 .converter-preview::after {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 2;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: inherit;
   pointer-events: none;
@@ -728,9 +761,10 @@ main.container {
 .converter-preview__source {
   width: fit-content;
   border-radius: var(--radius-xs);
-  padding: 0.2rem 0.45rem;
-  background: rgba(0, 0, 0, 0.22);
-  color: inherit;
+  padding: 0.18rem 0.45rem;
+  background: var(--accent-glow);
+  color: var(--accent-text);
+  border: 1px solid var(--border-accent);
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: none;
@@ -738,14 +772,15 @@ main.container {
 
 .converter-preview strong {
   font-family: var(--font-mono);
-  font-size: 1.85rem;
-  line-height: 1.1;
+  font-size: 1.65rem;
+  line-height: 1.15;
+  color: var(--text-primary);
 }
 
 .converter-preview small {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
-  opacity: 0.82;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
 }
 
 .converter-channels {
@@ -804,7 +839,7 @@ main.container {
 
 .converter-output-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.65rem;
 }
 
@@ -840,12 +875,12 @@ main.container {
 
 .converter-output__value {
   min-width: 0;
-  overflow: hidden;
   color: var(--accent-text);
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .converter-output__icon svg {
