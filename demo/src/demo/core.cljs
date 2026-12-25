@@ -155,6 +155,8 @@
                    [:polyline {:points "21 16 21 21 16 21"}]
                    [:line {:x1 "15" :y1 "15" :x2 "21" :y2 "21"}]
                    [:line {:x1 "4" :y1 "4" :x2 "9" :y2 "9"}]]]
+   :swap [icon [:g [:path {:d "M7 16V4m0 0L3 8m4-4l4 4"}]
+                [:path {:d "M17 8v12m0 0l4-4m-4 4l-4-4"}]]]
    :zap [icon [:g [:polygon {:points "13 2 3 14 12 14 11 22 21 10 12 10 13 2"}]]]})
 
 (defonce toast-timeout (atom nil))
@@ -926,12 +928,69 @@
         {:on-click #(copy-to-clipboard (css-vars-text tokens))}
         (:clipboard icons) "Copy CSS Variables"]]]]))
 
+(defn- swap-contrast-colors! []
+  (swap! state update :contrast (fn [{:keys [bg fg]}] {:bg fg :fg bg})))
+
+(defn- contrast-suggestion-direction [original suggested]
+  (if (< (color/luminance suggested) (color/luminance original))
+    "Darken"
+    "Lighten"))
+
+(defn- build-contrast-suggestion [bg fg target level]
+  (let [bg? (= target :bg)
+        fixed (if bg? fg bg)
+        original (if bg? bg fg)
+        target-label (if bg? "Background" "Foreground")
+        level-label (if (= level :aaa) "AAA" "AA")
+        threshold-label (if (= level :aaa) "7:1" "4.5:1")
+        suggested (color/find-accessible-color fixed original level)]
+    (if suggested
+      (let [hex (str/lower-case suggested)
+            display-hex (str/upper-case hex)
+            next-bg (if bg? hex bg)
+            next-fg (if bg? fg hex)
+            next-ratio (color/contrast-ratio next-bg next-fg)
+            direction (contrast-suggestion-direction original hex)]
+        {:key (str (name target) "-" (name level))
+         :target target
+         :target-label target-label
+         :level level
+         :level-label level-label
+         :direction direction
+         :hex hex
+         :display-hex display-hex
+         :ratio next-ratio
+         :available? true})
+      {:key (str (name target) "-" (name level))
+       :target target
+       :target-label target-label
+       :level level
+       :level-label level-label
+       :reason (str "No lightness reaches " threshold-label)
+       :available? false})))
+
+(defn- contrast-autofix-suggestions [bg fg pass-aa pass-aaa]
+  (when-not (and pass-aa pass-aaa)
+    (let [levels (if pass-aa [:aaa] [:aa :aaa])]
+      (vec
+       (for [target [:bg :fg]
+             level levels]
+         (build-contrast-suggestion bg fg target level))))))
+
 (defn contrast-section []
   (let [{:keys [bg fg]} @contrast-cursor
         ratio (color/contrast-ratio bg fg)
         pass-aa (color/accessible? bg fg :aa)
         pass-aa-large (color/accessible? bg fg :aa-large)
-        pass-aaa (color/accessible? bg fg :aaa)]
+        pass-aaa (color/accessible? bg fg :aaa)
+        pass-aaa-large pass-aa
+        pass-ui pass-aa-large
+        wcag-checks [{:id :aa-normal :standard "WCAG AA" :label "Normal Text" :threshold "4.5:1" :pass? pass-aa}
+                     {:id :aa-large :standard "WCAG AA" :label "Large Text" :threshold "3:1" :pass? pass-aa-large}
+                     {:id :aaa-normal :standard "WCAG AAA" :label "Normal Text" :threshold "7:1" :pass? pass-aaa}
+                     {:id :aaa-large :standard "WCAG AAA" :label "Large Text" :threshold "4.5:1" :pass? pass-aaa-large}
+                     {:id :ui-components :standard "WCAG 2.1" :label "UI Components" :threshold "3:1" :pass? pass-ui}]
+        suggestions (contrast-autofix-suggestions bg fg pass-aa pass-aaa)]
     [:section.section
      [:h2 (:contrast icons) "Accessibility & Contrast"]
      [:div.card
@@ -940,6 +999,14 @@
         [:input {:type "color" :value bg
                  :on-change #(swap! state assoc-in [:contrast :bg] (-> % .-target .-value))}]
         [copyable-color bg]]
+       [:div.contrast-swap-wrap
+        [:button.contrast-swap-btn
+         {:type "button"
+          :title "Swap background and foreground colors"
+          :aria-label "Swap background and foreground colors"
+          :on-click swap-contrast-colors!}
+         (:swap icons)
+         [:span "Swap"]]]
        [labeled-field {:id "contrast-foreground" :label "Foreground:"}
         [:input {:type "color" :value fg
                  :on-change #(swap! state assoc-in [:contrast :fg] (-> % .-target .-value))}]
@@ -948,18 +1015,38 @@
        [:div.contrast-ratio-display
         [:div.contrast-ratio-value (str ratio ":1")]]
        [:div.contrast-wcag
-        [:div.wcag-item {:class (if pass-aa "pass" "fail")}
-         [:strong "WCAG AA"]
-         [:div "Normal Text"]
-         [:div.wcag-item__result (if pass-aa [:<> (:check icons) " Pass"] [:<> (:x icons) " Fail"])]]
-        [:div.wcag-item {:class (if pass-aa-large "pass" "fail")}
-         [:strong "WCAG AA"]
-         [:div "Large Text"]
-         [:div.wcag-item__result (if pass-aa-large [:<> (:check icons) " Pass"] [:<> (:x icons) " Fail"])]]
-        [:div.wcag-item {:class (if pass-aaa "pass" "fail")}
-         [:strong "WCAG AAA"]
-         [:div "Normal Text"]
-         [:div.wcag-item__result (if pass-aaa [:<> (:check icons) " Pass"] [:<> (:x icons) " Fail"])]]]
+        (doall
+         (for [{:keys [id standard label threshold pass?]} wcag-checks]
+           ^{:key id}
+           [:div.wcag-item {:class (if pass? "pass" "fail")}
+            [:strong standard]
+            [:div.wcag-item__label label " " [:span.wcag-item__threshold (str "(" threshold ")")]]
+            [:div.wcag-item__result (if pass? [:<> (:check icons) " Pass"] [:<> (:x icons) " Fail"])]]))]
+       (when (seq suggestions)
+         [:div.contrast-autofix {:role "region" :aria-label "Auto-fix contrast suggestions"}
+          [:div.contrast-autofix__header
+           [:span.contrast-autofix__title "Auto-fix contrast"]]
+          [:div.contrast-autofix__actions
+           (doall
+            (for [{:keys [key target target-label level-label direction hex display-hex ratio reason available?]} suggestions]
+              (if available?
+                ^{:key key}
+                [:button.contrast-autofix__btn
+                 {:type "button"
+                  :aria-label (str direction " " target-label " for " level-label " to " display-hex " (" ratio ":1 contrast)")
+                  :on-click #(swap! state assoc-in [:contrast target] hex)}
+                 [:span.contrast-autofix__swatch {:style {:background hex} :aria-hidden "true"}]
+                 [:span.contrast-autofix__label (str direction " " target-label " for " level-label)]
+                 [:code.contrast-autofix__hex display-hex]
+                 [:span.contrast-autofix__ratio (str "(" ratio ":1)")]]
+                ^{:key key}
+                [:button.contrast-autofix__btn.contrast-autofix__btn--disabled
+                 {:type "button"
+                  :disabled true
+                  :title reason
+                  :aria-label (str target-label " " level-label " unavailable: " reason)}
+                 [:span.contrast-autofix__label (str target-label " " level-label " unavailable")]
+                 [:span.contrast-autofix__reason (str "· " reason)]])))]])
        [:div.contrast-preview {:style {:background bg :color fg}}
         "Sample text with this color combination"]]]]))
 
