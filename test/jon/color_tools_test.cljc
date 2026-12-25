@@ -2666,6 +2666,7 @@
         ops {"lighten"        #(sut/lighten % 0.1)
              "darken"         #(sut/darken % 0.1)
              "saturate"       #(sut/saturate % 0.1)
+             "desaturate"     #(sut/desaturate % 0.1)
              "adjust-hue"     #(sut/adjust-hue % 30)
              "invert"         sut/invert
              "grayscale"      sut/grayscale
@@ -2682,10 +2683,11 @@
                     actual   (f ok)]]
         (is (= expected actual) op)))
     (testing "Color-returning operations keep returning Color records"
-      (doseq [op ["lighten" "darken" "adjust-hue" "invert" "mix"
-                  "blend-multiply" "blend-screen" "blend-overlay"
-                  "alpha-blend" "with-alpha" "complementary"]]
-        (is (sut/color? ((ops op) ok)) op)))
+      (doseq [op ["lighten" "darken" "saturate" "desaturate" "adjust-hue"
+                  "invert" "grayscale" "mix" "blend-multiply" "blend-screen"
+                  "blend-overlay" "alpha-blend" "with-alpha" "complementary"]]
+        (is (sut/color? ((ops op) ok)) op)
+        (is (sut/color? ((ops op) c)) op)))
     (testing "palettes return Color records"
       (doseq [palette [sut/triadic sut/analogous sut/tetradic
                        sut/split-complementary]
