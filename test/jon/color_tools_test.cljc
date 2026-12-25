@@ -1846,6 +1846,149 @@
       (is (or (sut/perceptually-similar? c1 c2 0.5)
               (not (sut/perceptually-similar? c1 c2 0.5)))))))
 
+(deftest test-delta-e-2000
+  (testing "Identical colors return 0.0"
+    (doseq [c ["#000000" "#ffffff" "#3498db" "#ff0000" [128 128 128]]]
+      (is (zero? (sut/delta-e-2000 c c)))))
+
+  (testing "Symmetry"
+    (let [d1 (sut/delta-e-2000 "#3498db" "#2980b9")
+          d2 (sut/delta-e-2000 "#2980b9" "#3498db")]
+      (is (< (Math/abs (- d1 d2)) 1.0E-12))))
+
+  (testing "Published Sharma, Wu, Dalal (2005) reference pairs via delta-e-2000"
+    ;; In-gamut Sharma Table 1 Lab pairs converted to exact sRGB vectors so
+    ;; both Clojure and ClojureScript verify delta-e-2000 end-to-end.
+    (doseq [[label rgb1 rgb2 expected]
+            [["Pair 7 (achromatic)"
+              [118.91328013275438 118.91329379010965 118.91328406624663]
+              [118.6778886485412 119.31882477715729 115.51874514163526]
+              2.3669]
+             ["Pair 9 (hue wrap 180)"
+              [123.32840343626734 117.55191343370774 118.99253016011167]
+              [114.3649695388722 120.23230568067615 118.83548773407735]
+              7.1792]
+             ["Pair 11 (hue wrap 180+)"
+              [123.32840343626734 117.55191343370774 118.99253016011167]
+              [114.3651359894382 120.23229264728722 118.83515126064071]
+              7.2195]
+             ["Pair 13 (hue wrap 90/270)"
+              [120.82313133032359 118.75274306642255 114.72653721503154]
+              [116.87581242852006 119.08081512189077 123.09867451072306]
+              4.8045]
+             ["Pair 16 (large difference)"
+              [123.3466481016893 117.54629066057186 118.99116462948207]
+              [210.06351704685102 164.34158537988867 212.5013733699403]
+              27.1492]
+             ["Pair 20 (unit difference)"
+              [123.3466481016893 117.54629066057186 118.99116462948207]
+              [124.95502935317452 117.1311939224111 118.02929922059056]
+              1.0000]
+             ["Pair 24 (green)"
+              [102.87097022647973 159.52912159980698 78.43637189528444]
+              [105.05303969432566 160.04754658100111 72.63888562362517]
+              1.2644]
+             ["Pair 28 (blue RT term)"
+              [15.17287273509882 48.2581998812624 125.07244566554436]
+              [9.930860551404788 51.44058705330739 119.34371903089512]
+              2.0373]
+             ["Pair 29 (red)"
+              [157.42724953083842 42.90963166553556 58.96381672571377]
+              [160.5394668704321 37.416018920936246 54.29477523831035]
+              1.4146]
+             ["Pair 33 (near black)"
+              [6.481524735285036 7.62431486923542 10.344572204768893]
+              [2.495690767410628 3.396972131125715 4.634516101327069]
+              0.9082]]]
+      (is (< (Math/abs (- (sut/delta-e-2000 rgb1 rgb2) expected)) 0.0001)
+          label)))
+
+  #?(:clj
+     (testing "Out-of-gamut blue Sharma pairs via lab-delta-e-2000"
+       (let [lab-de2000 @#'sut/lab-delta-e-2000]
+         (doseq [[l1 l2 expected]
+                 [[[50.0000 2.6772 -79.7751] [50.0000 0.0000 -82.7485] 2.0425]
+                  [[50.0000 3.1571 -77.2803] [50.0000 0.0000 -82.7485] 2.8615]
+                  [[50.0000 2.8361 -74.0200] [50.0000 0.0000 -82.7485] 3.4412]
+                  [[50.0000 -1.3802 -84.2814] [50.0000 0.0000 -82.7485] 1.0000]]]
+           (is (< (Math/abs (- (lab-de2000 l1 l2) expected)) 0.0001)))))))
+
+(deftest test-delta-e-ok
+  (testing "Identical colors return 0.0"
+    (doseq [c ["#000000" "#ffffff" "#3498db" "#ff0000" [128 128 128]]]
+      (is (= 0.0 (sut/delta-e-ok c c)))))
+
+  (testing "Matches Euclidean distance over rgb->oklab coordinates"
+    (doseq [[c1 c2] [["#3498db" "#2980b9"]
+                     ["#ff0000" "#0000ff"]
+                     ["#000000" "#ffffff"]
+                     [[255 128 0] [0 128 255]]]]
+      (let [[l1 a1 b1] (sut/rgb->oklab (sut/->rgb c1))
+            [l2 a2 b2] (sut/rgb->oklab (sut/->rgb c2))
+            expected (Math/sqrt (+ (Math/pow (- l2 l1) 2)
+                                   (Math/pow (- a2 a1) 2)
+                                   (Math/pow (- b2 b1) 2)))]
+        (is (< (Math/abs (- (sut/delta-e-ok c1 c2) expected)) 1.0E-12)))))
+
+  (testing "Black to white is approximately 1.0"
+    (is (< (Math/abs (- (sut/delta-e-ok "#000000" "#ffffff") 1.0)) 1.0E-4))))
+
+(deftest test-perceptually-similar-algorithms
+  (testing "Algorithm selector supports :cie76, :ciede2000, and :oklab"
+    (is (sut/perceptually-similar? "#ff0000" "#fe0101" nil :cie76))
+    (is (sut/perceptually-similar? "#ff0000" "#fe0101" nil :ciede2000))
+    (is (sut/perceptually-similar? "#ff0000" "#fe0101" nil :oklab))
+    (is (not (sut/perceptually-similar? "#ff0000" "#0000ff" nil :ciede2000)))
+    (is (not (sut/perceptually-similar? "#ff0000" "#0000ff" nil :oklab)))
+    (is (sut/perceptually-similar? "#3498db" "#2980b9" 10 :ciede2000))
+    (is (not (sut/perceptually-similar? "#3498db" "#2980b9" 0.01 :oklab)))
+    (is (sut/perceptually-similar? "#3498db" "#2980b9" 0.2 :oklab)))
+
+  (testing "Unknown algorithm throws"
+    (is (thrown? #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo)
+                 (sut/perceptually-similar? "#ff0000" "#00ff00" nil :unknown)))))
+
+(deftest test-simulate-cvd
+  (testing "Severity 0.0 is identity across all deficiencies and input types"
+    (doseq [deficiency [:protanopia :deuteranopia :tritanopia :achromatopsia]]
+      (is (= "#3498db" (sut/simulate-cvd "#3498db" deficiency 0.0)))
+      (is (= [52 152 219] (sut/simulate-cvd [52 152 219] deficiency 0.0)))
+      (let [c (sut/color "#3498db")]
+        (is (= c (sut/simulate-cvd c deficiency 0.0))))))
+
+  (testing "Full simulation (severity 1.0) across all four deficiency types"
+    (doseq [deficiency [:protanopia :deuteranopia :tritanopia :achromatopsia]]
+      (let [sim (sut/simulate-cvd "#e74c3c" deficiency)
+            sim-explicit (sut/simulate-cvd "#e74c3c" deficiency 1.0)
+            rgb (sut/->rgb sim)]
+        (is (= sim sim-explicit))
+        (is (sut/valid-hex? sim))
+        (is (not= "#e74c3c" sim))
+        (is (every? #(<= 0 % 255) rgb))))
+
+    (testing "Achromatopsia produces equal RGB channels"
+      (let [[r g b] (sut/simulate-cvd [231 76 60] :achromatopsia 1.0)]
+        (is (= r g b))))
+
+    (testing "Neutral white and black are preserved"
+      (doseq [deficiency [:protanopia :deuteranopia :tritanopia :achromatopsia]]
+        (is (= "#000000" (sut/simulate-cvd "#000000" deficiency 1.0)))
+        (is (= "#ffffff" (sut/simulate-cvd "#ffffff" deficiency 1.0)))))
+
+    (testing "Intermediate severity 0.5 sits between original and full simulation"
+      (let [[r0 _ _] [231 76 60]
+            [r5 _ _] (sut/simulate-cvd [231 76 60] :protanopia 0.5)
+            [r1 _ _] (sut/simulate-cvd [231 76 60] :protanopia 1.0)]
+        (is (< r1 r5 r0)))))
+
+  (testing "Invalid deficiency or severity throws"
+    (is (thrown? #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo)
+                 (sut/simulate-cvd "#3498db" :monochromacy)))
+    (is (thrown? #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo)
+                 (sut/simulate-cvd "#3498db" :protanopia -0.1)))
+    (is (thrown? #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo)
+                 (sut/simulate-cvd "#3498db" :protanopia 1.5)))))
+
 (deftest test-color-temperature-kelvin
   (testing "Kelvin to RGB conversion"
     ;; Test warm temperatures (candlelight to warm white)
