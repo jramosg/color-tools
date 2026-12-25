@@ -292,13 +292,16 @@
 
 (def converter-format-options
   [{:value "auto" :label "Auto"}
-   {:value "hex" :label "HEX"}
-   {:value "rgb" :label "RGB"}
-   {:value "rgba" :label "RGBA"}
-   {:value "hsl" :label "HSL"}
-   {:value "hsv" :label "HSV"}
-   {:value "oklab" :label "OKLAB"}
-   {:value "oklch" :label "OKLCH"}])
+   {:value "hex" :label "HEX" :example "#3498DB or #39D"}
+   {:value "rgb" :label "RGB" :example "rgb(52, 152, 219) or 52 152 219"}
+   {:value "rgba" :label "RGBA" :example "rgba(52, 152, 219, 0.8) or 52 152 219 0.8"}
+   {:value "hsl" :label "HSL" :example "hsl(204, 70%, 53%) or 204 70 53"}
+   {:value "hsv" :label "HSV" :example "hsv(204, 76%, 86%) or 204 76 86"}
+   {:value "oklab" :label "OKLAB" :example "oklab(65% -0.06 -0.12) or 0.65 -0.06 -0.12"}
+   {:value "oklch" :label "OKLCH" :example "oklch(65% 0.13 243) or 0.65 0.13 243"}])
+
+(def ^:private converter-format-by-value
+  (into {} (map (juxt :value identity)) converter-format-options))
 
 (def converter-examples
   [{:label "HEX" :value "#e8a634"}
@@ -492,15 +495,44 @@
   (let [[h s v] (color/round-coords hsv {:decimal-places 2})]
     (str "hsv(" h "°, " s "%, " v "%)")))
 
+(defn- format-converter-result [result target-format]
+  (case target-format
+    "hex" (.toUpperCase (:hex result))
+    "rgb" (format-rgb (:rgb result))
+    "rgba" (format-rgba (:rgba result))
+    "hsl" (format-hsl (:hsl result))
+    "hsv" (format-hsv (:hsv result))
+    "oklab" (format-oklab (:oklab result))
+    "oklch" (format-oklch (:oklch result))
+    nil))
+
+(defn- select-converter-format! [target-format]
+  (swap! state
+         (fn [m]
+           (let [{:keys [input format]} (:converter m)
+                 result (parse-color-input input format)
+                 next-input (if (and result
+                                     (not= target-format "auto")
+                                     (not= target-format format))
+                              (or (format-converter-result result target-format)
+                                  input)
+                              input)]
+             (assoc m :converter {:input next-input :format target-format})))))
+
 (defn- converter-output [label value]
-  [:button.converter-output
-   {:type "button"
-    :on-click #(copy-to-clipboard value)
-    :title (str "Copy " label)
-    :aria-label (str "Copy " label " value")}
-   [:span.converter-output__label label]
-   [:code.converter-output__value value]
-   [:span.converter-output__icon (:clipboard icons)]])
+  (let [empty? (nil? value)]
+    [:button.converter-output
+     {:type "button"
+      :class (when empty? "is-empty")
+      :disabled empty?
+      :on-click (when-not empty? #(copy-to-clipboard value))
+      :title (when-not empty? (str "Copy " label))
+      :aria-label (if empty?
+                    (str label " output unavailable")
+                    (str "Copy " label " value"))}
+     [:span.converter-output__label label]
+     [:code.converter-output__value (if empty? "—" value)]
+     [:span.converter-output__icon (:clipboard icons)]]))
 
 (defn- converter-bar [label value max-val color-val]
   (let [pct (* 100 (/ value max-val))]
@@ -512,12 +544,39 @@
       [:div.converter-channel__fill
        {:style {:width (str pct "%") :background color-val}}]]]))
 
+(defn- converter-error [input format]
+  (let [blank? (str/blank? input)
+        auto? (= format "auto")
+        {:keys [label example]} (get converter-format-by-value format)]
+    [:div.converter-error
+     [:strong (cond
+                (and blank? auto?) "Paste a color to convert"
+                blank? (str "Enter a " label " color")
+                auto? "Not a valid color"
+                :else (str "Not a valid " label " color"))]
+     (if auto?
+       [:span "Try HEX, RGB, RGBA, HSL, HSV, OKLAB, or OKLCH."]
+       [:span "Expected " label " format, e.g. " [:code example]])
+     (when-not auto?
+       [:button.converter-error__action
+        {:type "button"
+         :on-click #(swap! state assoc-in [:converter :format] "auto")}
+        "Switch to Auto"])]))
+
 (defn converter-section []
   (let [{:keys [input format]} @converter-cursor
         result (parse-color-input input format)
         {:keys [hex rgb rgba hsl hsv oklab oklch clamped? contrast source]} result
         [r g b] rgb
-        [h s l] hsl]
+        [h s l] hsl
+        outputs [["HEX" (when result (.toUpperCase hex))]
+                 ["RGB" (when result (format-rgb rgb))]
+                 ["RGBA" (when result (format-rgba rgba))]
+                 ["HSL" (when result (format-hsl hsl))]
+                 ["HSV" (when result (format-hsv hsv))]
+                 ["OKLAB" (when result (format-oklab oklab))]
+                 ["OKLCH" (when result (format-oklch oklch))]
+                 ["CSS var" (when result (str "--color: " (.toUpperCase hex) ";"))]]]
     [:section.section.converter-section
      [:h2 (:repeat icons) "Color Format Converter"]
      [:div.card.converter-card
@@ -535,30 +594,42 @@
            :on-change #(swap! state assoc-in
                               [:converter :input]
                               (-> % .-target .-value))}]]
-        [:div.converter-format-tabs
-         (doall
-          (for [{:keys [value label]} converter-format-options]
-            ^{:key value}
-            [:button.converter-format-tab
-             {:type "button"
-              :class (when (= format value) "is-active")
-              :on-click #(swap! state assoc-in [:converter :format] value)}
-             label]))]
-        [:div.converter-examples
-         (doall
-          (for [{:keys [label value]} converter-examples]
-            ^{:key label}
-            [:button.converter-example
-             {:type "button"
-              :on-click #(swap! state assoc :converter
-                                {:input value :format "auto"})}
-             label]))]]
+        [:div.converter-control-group
+         [:p#converter-format-label.converter-group-label "Input format"]
+         [:div.converter-format-tabs
+          {:role "tablist"
+           :aria-labelledby "converter-format-label"}
+          (doall
+           (for [{:keys [value label]} converter-format-options]
+             ^{:key value}
+             [:button.converter-format-tab
+              {:type "button"
+               :role "tab"
+               :aria-selected (= format value)
+               :class (when (= format value) "is-active")
+               :on-click #(select-converter-format! value)}
+              label]))]]
+        [:hr.converter-divider]
+        [:div.converter-control-group
+         [:p.converter-group-label "Try an example"]
+         [:div.converter-examples
+          (doall
+           (for [{:keys [label value]} converter-examples]
+             ^{:key label}
+             [:button.converter-example
+              {:type "button"
+               :on-click #(swap! state assoc :converter
+                                 {:input value :format "auto"})}
+              label]))]]]
        [:div.converter-panel.converter-panel--preview
         (if result
           [:<>
            [:div.converter-preview
             {:style {:background hex :color contrast}}
-            [:span.converter-preview__source (str "Detected " source)]
+            [:span.converter-preview__source
+             (if (= format "auto")
+               (str "Detected " source)
+               source)]
             [:strong (.toUpperCase hex)]
             [:small (format-rgb rgb)]
             (when clamped?
@@ -570,22 +641,12 @@
             [converter-bar "Hue" h 360 hex]
             [converter-bar "Sat" s 100 hex]
             [converter-bar "Light" l 100 hex]]]
-          [:div.converter-error
-           [:strong (if (str/blank? input)
-                      "Paste a color to convert"
-                      "Not a valid color")]
-           [:span "Try HEX, RGB, RGBA, HSL, HSV, OKLAB, or OKLCH."]])]]
-      (when result
-        [:div.converter-output-grid
-         [converter-output "HEX" (.toUpperCase hex)]
-         [converter-output "RGB" (format-rgb rgb)]
-         [converter-output "RGBA" (format-rgba rgba)]
-         [converter-output "HSL" (format-hsl hsl)]
-         [converter-output "HSV" (format-hsv hsv)]
-         [converter-output "OKLAB" (format-oklab oklab)]
-         [converter-output "OKLCH" (format-oklch oklch)]
-         [converter-output "CSS var"
-          (str "--color: " (.toUpperCase hex) ";")]])]]))
+          [converter-error input format])]]
+      [:div.converter-output-grid
+       (doall
+        (for [[label value] outputs]
+          ^{:key label}
+          [converter-output label value]))]]]))
 
 (defn blending-section []
   (let [{:keys [base overlay]} @blend-cursor
