@@ -770,8 +770,8 @@
                       (< temp 3000) "Warm/Sunrise"
                       (< temp 4000) "Incandescent"
                       (< temp 5000) "Fluorescent"
-                      (< temp 6000) "Daylight"
-                      (< temp 7000) "Overcast Sky"
+                      (< temp 6800) "Daylight"
+                      (< temp 8000) "Overcast Sky"
                       :else "Clear Blue Sky")]
     [:section.section
      [:h2 (:thermometer icons) "Color Temperature (Kelvin)"]
@@ -940,6 +940,14 @@
         [:input {:type "color" :value bg
                  :on-change #(swap! state assoc-in [:contrast :bg] (-> % .-target .-value))}]
         [copyable-color bg]]
+       [:div.contrast-swap
+        [:button.btn.btn-secondary.contrast-swap__btn
+         {:type "button"
+          :on-click #(swap! state update :contrast (fn [{:keys [bg fg]}]
+                                                     {:bg fg :fg bg}))
+          :title "Swap background and foreground colors"
+          :aria-label "Swap background and foreground colors"}
+         (:repeat icons) "Swap"]]
        [labeled-field {:id "contrast-foreground" :label "Foreground:"}
         [:input {:type "color" :value fg
                  :on-change #(swap! state assoc-in [:contrast :fg] (-> % .-target .-value))}]
@@ -961,7 +969,14 @@
          [:div "Normal Text"]
          [:div.wcag-item__result (if pass-aaa [:<> (:check icons) " Pass"] [:<> (:x icons) " Fail"])]]]
        [:div.contrast-preview {:style {:background bg :color fg}}
-        "Sample text with this color combination"]]]]))
+        [:div.contrast-preview__block
+         [:span.contrast-preview__label "Normal Text (16px)"]
+         [:p.contrast-preview__normal
+          "The quick brown fox jumps over the lazy dog — body copy at 16px regular weight."]]
+        [:div.contrast-preview__block
+         [:span.contrast-preview__label "Large Text (24px)"]
+         [:p.contrast-preview__large
+          "Large heading sample at 24px"]]]]]]))
 
 (defn harmony-section []
   (let [base (:base @harmony-cursor)
@@ -1002,6 +1017,9 @@
    ["split-complementary" "Split Complementary"]
    ["random" "Random"]])
 
+(def fixed-count-strategies
+  #{"triadic" "tetradic" "split-complementary"})
+
 (defn generate-palette! []
   (swap! state update :palette with-palette-colors))
 
@@ -1010,7 +1028,10 @@
     (swap! state update :palette #(with-palette-colors (assoc % :base new-base)))))
 
 (defn palette-section []
-  (let [{:keys [base strategy count colors]} @palette-cursor]
+  (let [{:keys [base strategy colors] palette-count :count} @palette-cursor
+        fixed-count? (contains? fixed-count-strategies strategy)
+        swatch-count (count colors)
+        slider-value (if fixed-count? swatch-count palette-count)]
     [:section.section
      [:h2 (:palette icons) "Palette Generator"]
      [:div.card
@@ -1031,18 +1052,28 @@
                   ^{:key v}
                   [:option {:value v} label]))]]
        [labeled-field {:id "palette-count" :label "Count:"}
-        [:input {:type "range" :min 3 :max 12 :value count
-                 :aria-valuetext (str count " colors")
+        [:input {:type "range"
+                 :min (if fixed-count? (min 3 swatch-count) 3)
+                 :max 12
+                 :value slider-value
+                 :disabled fixed-count?
+                 :aria-valuetext (str swatch-count " colors"
+                                      (when fixed-count? " (fixed by strategy)"))
                  :on-change (fn [e]
                               (let [v (js/parseInt (-> e .-target .-value))]
                                 (swap! state update :palette
                                        #(with-palette-colors (assoc % :count v)))))}]
-        [:span count]]
+        [:span swatch-count]
+        (when fixed-count?
+          [:small.palette-count-note "Fixed by strategy"])]
        [:div.palette-actions
-        [:button.btn.btn-primary {:on-click generate-palette!}
-         (:zap icons) "Generate"]
-        [:button.btn.btn-secondary {:on-click randomize-palette!}
-         (:shuffle icons) "Randomize"]]]
+        (when (= strategy "random")
+          [:button.btn.btn-primary {:type "button"
+                                    :on-click generate-palette!}
+           (:zap icons) "Regenerate"])
+        [:button.btn.btn-secondary {:type "button"
+                                    :on-click randomize-palette!}
+         (:shuffle icons) "Random Base"]]]
       (when (seq colors)
         [:<>
          [:div.palette-display
