@@ -401,9 +401,9 @@
     colors
     (mapv ct/->rgba colors)))
 
-(defn- interpolate [{:keys [colors]} {:keys [at space to]}]
+(defn- interpolate [{:keys [colors]} {:keys [at space hue-mode to]}]
   (let [colors (interpolation-inputs colors to)
-        results (mapv #(precise-color (ct/interpolate colors % space))
+        results (mapv #(precise-color (ct/interpolate colors % space hue-mode))
                       (or at [0.5]))]
     (if (next results)
       results
@@ -441,17 +441,18 @@
    {:name "gradient"
     :group :generate
     :summary "Generate evenly spaced steps between two or more colors"
-    :doc (str "Takes two or more colors as stops. hsl and hsv take the\n"
-              "shortest way around the hue circle.")
+    :doc (str "Takes two or more colors as stops. Polar spaces (hsl, hsv,\n"
+              "oklch) use --hue-mode to pick the arc around the hue circle.")
     :params [(variadic (assoc color-param :key :colors) 2)]
-    :opts [:steps :space]
+    :opts [:steps :space :hue-mode]
     :examples ["gradient '#ff0000' '#0000ff' --steps 10 --space hsl"
+               "gradient '#0000ff' '#ffff00' --steps 5 --space oklch"
                "gradient red yellow green --steps 7 --json"]
     :api '[gradient]
-    :run (fn [{:keys [colors]} {:keys [steps space to]}]
+    :run (fn [{:keys [colors]} {:keys [steps space hue-mode to]}]
            (mapv precise-color
                  (ct/gradient (interpolation-inputs colors to)
-                              (or steps 5) space)))}
+                              (or steps 5) space hue-mode)))}
 
    {:name "interpolate"
     :group :generate
@@ -459,7 +460,7 @@
     :doc (str "Position 0 is the first color and 1 the last. Repeat --at\n"
               "or separate positions with commas to get a list.")
     :params [(variadic (assoc color-param :key :colors) 2)]
-    :opts [:at :space]
+    :opts [:at :space :hue-mode]
     :examples ["interpolate '#ff0000' '#0000ff' --at 0.25"
                "interpolate red yellow green --at 0.1,0.5,0.9 --space hsl"]
     :api '[interpolate]

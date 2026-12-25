@@ -69,8 +69,11 @@
     :parse #(parse/parse-integer "--steps" 1 nil %)
     :doc "How many colors in the gradient, at least 1 (default 5)"}
    {:id :space :long "--space" :arg "SPACE"
-    :choices [:rgb :hsl :hsv]
-    :doc "Interpolate in rgb (default), hsl or hsv"}
+    :choices [:rgb :hsl :hsv :oklab :oklch]
+    :doc "rgb (default), hsl, hsv, oklab or oklch"}
+   {:id :hue-mode :long "--hue-mode" :arg "MODE"
+    :choices [:shorter :longer :increasing :decreasing]
+    :doc "shorter (default), longer, increasing or decreasing"}
    {:id :at :long "--at" :arg "POSITION" :multi? true
     :parse (fn [s]
              (mapv #(parse/parse-fraction "--at" %) (str/split s #"," -1)))

@@ -443,6 +443,15 @@
   (is (= (ct/gradient ["#ff0000" "#0000ff"] 4 :hsv)
          (lines "gradient" "#ff0000" "#0000ff" "--steps" "4" "--space"
                 "hsv")))
+  (is (= (ct/gradient ["#0000ff" "#ffff00"] 5 :oklab)
+         (lines "gradient" "#0000ff" "#ffff00" "--steps" "5" "--space"
+                "oklab")))
+  (is (= (ct/gradient ["#0000ff" "#ffff00"] 5 :oklch :shorter)
+         (lines "gradient" "#0000ff" "#ffff00" "--steps" "5" "--space"
+                "oklch" "--hue-mode" "shorter")))
+  (is (= (ct/gradient ["#ff0000" "#00ff00"] 5 :oklch :longer)
+         (lines "gradient" "#ff0000" "#00ff00" "--steps" "5" "--space"
+                "oklch" "--hue-mode" "longer")))
   (testing "more than two stops, from the command line or stdin"
     (is (= "[\"#ff0000\", \"#ffff00\", \"#008000\"]\n"
            (out "gradient" "red" "yellow" "green" "--steps" "3" "--json")))
@@ -460,18 +469,28 @@
       ["gradient" "red" "blue" "--steps" "0"]
       "--steps must be a whole number of at least 1"
       ["gradient" "red" "blue" "--space" "lab"]
-      "--space must be one of rgb, hsl, hsv")))
+      "--space must be one of rgb, hsl, hsv, oklab, oklch"
+      ["gradient" "red" "blue" "--space" "oklch" "--hue-mode" "nearest"]
+      "--hue-mode must be one of shorter, longer, increasing, decreasing")))
 
 (deftest interpolate-test
   (is (= ["#800080"] (lines "interpolate" "#ff0000" "#0000ff")))
   (is (= ["#bf0040"] (lines "interpolate" "#ff0000" "#0000ff" "--at" "0.25")))
   (is (= ["#ff0000"] (lines "interpolate" "#ff0000" "#0000ff" "--at" "0")))
   (is (= ["#0000ff"] (lines "interpolate" "#ff0000" "#0000ff" "--at" "100%")))
+  (is (= [(ct/interpolate ["#0000ff" "#ffff00"] 0.5 :oklab)]
+         (lines "interpolate" "#0000ff" "#ffff00" "--at" "0.5" "--space"
+                "oklab")))
+  (is (= [(ct/interpolate ["#ff0000" "#00ff00"] 0.5 :oklch :longer)]
+         (lines "interpolate" "#ff0000" "#00ff00" "--at" "0.5" "--space"
+                "oklch" "--hue-mode" "longer")))
   (testing "several positions give a list"
     (is (= ["#ff3300" "#ffff00" "#008000"]
            (lines "interpolate" "red" "yellow" "green" "--at" "0.1,0.5"
                   "--at" "1" "--space" "hsl"))))
-  (is (= 2 (:exit (run "interpolate" "red" "blue" "--at" "2")))))
+  (is (= 2 (:exit (run "interpolate" "red" "blue" "--at" "2"))))
+  (is (= 2 (:exit (run "interpolate" "red" "blue" "--space" "oklch"
+                       "--hue-mode" "nearest")))))
 
 (deftest kelvin-test
   (is (= [(ct/kelvin->hex 6500)] (lines "kelvin" "6500")))
