@@ -254,6 +254,25 @@
       }
     </script>
 
+    <script>
+      (function () {
+        var theme = null;
+        try {
+          var stored = localStorage.getItem("color-tools-theme");
+          if (stored === "light" || stored === "dark") {
+            theme = stored;
+          }
+        } catch (e) {}
+        if (!theme) {
+          var dark =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches;
+          theme = dark ? "dark" : "light";
+        }
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+
     <link
       rel="stylesheet"
       href="css/styles_3638e659-d996-4ce3-a66d-8257ff43577e.css"
