@@ -652,7 +652,10 @@
 
 (defn gradient-section []
   (let [{:keys [start end steps space]} @gradient-cursor
-        gradient (color/gradient [start end] steps (keyword space))]
+        gradient (color/gradient [start end] steps (keyword space))
+        css-gradient (str "linear-gradient(90deg, "
+                          (str/join ", " (map #(.toUpperCase %) gradient))
+                          ")")]
     [:section.section
      [:h2 (:activity icons) "Interpolation & Gradients"]
      [:div.card
@@ -675,10 +678,27 @@
          [:option {:value "hsl"} "HSL"]
          [:option {:value "hsv"} "HSV"]]]]
       [:div.gradient-display
-       (doall (map-indexed (fn [i c]
-                             ^{:key i}
-                             [:div.gradient-step {:style {:background c :color (color/get-contrast-text c)} :data-color c}])
-                           gradient))]]]))
+       {:role "group"
+        :aria-label (str (count gradient) "-step gradient stops")}
+       (doall
+        (map-indexed
+         (fn [i c]
+           (let [hex (.toUpperCase c)]
+             ^{:key i}
+             [swatch-button
+              {:class "gradient-step"
+               :style {:background c :color (color/get-contrast-text c)}
+               :data-color hex
+               :on-click #(copy-to-clipboard hex)
+               :title (str "Copy " hex)
+               :aria-label (str "Copy stop " (inc i) " color " hex)}]))
+         gradient))]
+      [:div.gradient-actions
+       [:span.gradient-actions__hint "Tap any stop to copy"]
+       [:button.btn.btn-secondary.gradient-actions__copy
+        {:type "button"
+         :on-click #(copy-to-clipboard css-gradient)}
+        (:clipboard icons) "Copy CSS Gradient"]]]]))
 
 (defn alpha-section []
   (let [{:keys [base overlay alpha-base alpha-overlay]} @alpha-cursor
