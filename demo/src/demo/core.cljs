@@ -82,7 +82,8 @@
     :theme-generator {:base default-color :mode "light" :level "aa"}
     :contrast {:bg default-color :fg "#ffffff"}
     :harmony {:base default-color}
-    :palette (with-palette-colors {:base default-color :strategy "analogous" :count 6})}))
+    :palette (with-palette-colors {:base default-color :strategy "analogous" :count 6})
+    :sync-all? false}))
 
 (def format-cursor (r/cursor state [:format]))
 (def color-picker-cursor (r/cursor state [:color-picker]))
@@ -97,6 +98,65 @@
 (def contrast-cursor (r/cursor state [:contrast]))
 (def harmony-cursor (r/cursor state [:harmony]))
 (def palette-cursor (r/cursor state [:palette]))
+(def sync-all-cursor (r/cursor state [:sync-all?]))
+
+(defonce toolbar-input (r/atom (.toUpperCase default-color)))
+(defonce toolbar-error (r/atom nil))
+(defonce active-section (r/atom "picker"))
+(defonce undo-snapshot (atom nil))
+(defonce scroll-spy-paused-until (atom 0))
+(defonce scroll-spy-initialized? (atom false))
+
+(def nav-items
+  [{:id "picker"    :icon :target      :label "Picker"}
+   {:id "converter" :icon :repeat      :label "Converter"}
+   {:id "blending"  :icon :layers      :label "Blending"}
+   {:id "tst"       :icon :grid        :label "Tints/Shades"}
+   {:id "gradient"  :icon :activity    :label "Gradients"}
+   {:id "alpha"     :icon :droplet     :label "Alpha"}
+   {:id "delta"     :icon :eye         :label "Delta E"}
+   {:id "kelvin"    :icon :thermometer :label "Kelvin"}
+   {:id "theme"     :icon :box         :label "Theme"}
+   {:id "contrast"  :icon :contrast    :label "Contrast"}
+   {:id "harmony"   :icon :aperture    :label "Harmony"}
+   {:id "palette"   :icon :palette     :label "Palette"}])
+
+(def valid-section-ids
+  (set (map :id nav-items)))
+
+(def ^:private broadcast-keys
+  [:blend :tst :gradient :alpha :delta :harmony :theme-generator :contrast :converter :palette])
+
+(defn- apply-color-to-tools [m hex]
+  (-> m
+      (assoc-in [:blend :base] hex)
+      (assoc-in [:tst :base] hex)
+      (assoc-in [:gradient :start] hex)
+      (assoc-in [:alpha :overlay] hex)
+      (assoc-in [:delta :color1] hex)
+      (assoc-in [:harmony :base] hex)
+      (assoc-in [:theme-generator :base] hex)
+      (assoc-in [:contrast :bg] hex)
+      (assoc :converter {:input hex :format "auto"})
+      (update :palette #(with-palette-colors (assoc % :base hex)))))
+
+(defn- strip-hash [hex]
+  (str/replace (str/lower-case (or hex "")) #"^#" ""))
+
+(defn sync-url! [hex section]
+  (when (and (exists? js/window)
+             (.-history js/window)
+             (.-replaceState js/window.history))
+    (try
+      (let [url (js/URL. js/window.location.href)
+            params (.-searchParams url)]
+        (when (and hex (color/valid-hex? hex))
+          (.set params "color" (strip-hash hex)))
+        (when (contains? valid-section-ids section)
+          (.set params "section" section))
+        (set! (.-hash url) "")
+        (.replaceState js/window.history nil "" (str (.-pathname url) (.-search url))))
+      (catch :default _ nil))))
 
 ;; Components
 
@@ -155,15 +215,60 @@
                    [:polyline {:points "21 16 21 21 16 21"}]
                    [:line {:x1 "15" :y1 "15" :x2 "21" :y2 "21"}]
                    [:line {:x1 "4" :y1 "4" :x2 "9" :y2 "9"}]]]
-   :zap [icon [:g [:polygon {:points "13 2 3 14 12 14 11 22 21 10 12 10 13 2"}]]]})
+   :zap [icon [:g [:polygon {:points "13 2 3 14 12 14 11 22 21 10 12 10 13 2"}]]]
+   :link [icon [:g [:path {:d "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"}]
+                [:path {:d "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"}]]]})
 
 (defonce toast-timeout (atom nil))
 (defonce toast (r/atom nil))
 
-(defn show-toast! [msg]
-  (when @toast-timeout (js/clearTimeout @toast-timeout))
-  (reset! toast msg)
-  (reset! toast-timeout (js/setTimeout #(reset! toast nil) 1800)))
+(defn show-toast!
+  ([msg]
+   (show-toast! msg nil))
+  ([msg {:keys [action-label on-action duration-ms]
+         :or {duration-ms 1800}}]
+   (when @toast-timeout (js/clearTimeout @toast-timeout))
+   (reset! toast {:message msg
+                  :action-label action-label
+                  :on-action on-action})
+   (reset! toast-timeout (js/setTimeout #(reset! toast nil) duration-ms))))
+
+(defn undo-bulk-apply! []
+  (when-let [snapshot @undo-snapshot]
+    (swap! state merge snapshot)
+    (reset! undo-snapshot nil)
+    (show-toast! "Restored previous tool colors")))
+
+(defn apply-active-color-to-all! []
+  (let [hex @color-picker-cursor
+        snapshot (select-keys @state broadcast-keys)]
+    (reset! undo-snapshot snapshot)
+    (swap! state apply-color-to-tools hex)
+    (show-toast! (str "Applied " (.toUpperCase hex) " to all tools")
+                 {:action-label "Undo"
+                  :on-action undo-bulk-apply!
+                  :duration-ms 5000})))
+
+(defn set-active-color!
+  ([hex]
+   (set-active-color! hex {:sync-input? true}))
+  ([hex {:keys [sync-input?] :or {sync-input? true}}]
+   (let [normalized (str/lower-case hex)]
+     (swap! state (fn [m]
+                    (let [m' (assoc m :color-picker normalized)]
+                      (if (:sync-all? m')
+                        (apply-color-to-tools m' normalized)
+                        m'))))
+     (when sync-input?
+       (reset! toolbar-input (.toUpperCase normalized))
+       (reset! toolbar-error nil))
+     (sync-url! normalized @active-section))))
+
+(defn toggle-sync-all! []
+  (let [next-sync? (not @sync-all-cursor)]
+    (swap! state assoc :sync-all? next-sync?)
+    (when next-sync?
+      (apply-active-color-to-all!))))
 
 (defn copy-to-clipboard [text]
   (-> (js/navigator.clipboard.writeText text)
@@ -236,6 +341,7 @@
 
 (defn color-picker-section []
   (let [hex @color-picker-cursor
+        sync-all? @sync-all-cursor
         rgb (color/->rgb hex)
         ;; ->hsl and ->hsv return [h s l] and [h s v] vectors, not maps
         [h s l] (color/round-coords
@@ -253,19 +359,12 @@
         [labeled-field {:id "picker-color" :label "Pick a color:"}
          [:input {:type "color"
                   :value hex
-                  :on-change (fn [e]
-                               (let [v (-> e .-target .-value)]
-                                 (swap! state (fn [m]
-                                                (-> m
-                                                    (assoc :color-picker v)
-                                                    (assoc-in [:blend :base] v)
-                                                    (assoc-in [:tst :base] v)
-                                                    (assoc-in [:gradient :start] v)
-                                                    (assoc-in [:alpha :base] v)
-                                                    (assoc-in [:harmony :base] v)
-                                                    (assoc-in [:theme-generator :base] v)
-                                                    (assoc-in [:contrast :bg] v))))))}]]
-        [format-selector]]
+                  :on-change #(set-active-color! (-> % .-target .-value))}]]
+        [format-selector]
+        [:p.picker-sync-hint
+         (if sync-all?
+           "Sync is on: changes update all compatible tools."
+           "Sync is off: changes stay in Picker unless you apply to all.")]]
 
        [:div.color-display {:style {:background-color hex :color text-color}}
         [copyable-color hex]]
@@ -562,7 +661,13 @@
             [:strong (.toUpperCase hex)]
             [:small (format-rgb rgb)]
             (when clamped?
-              [:small "Outside sRGB: channels clamped"])]
+              [:small "Outside sRGB: channels clamped"])
+            [:button.converter-use-active
+             {:type "button"
+              :on-click (fn []
+                          (set-active-color! hex)
+                          (show-toast! (str "Active color set to " (.toUpperCase hex))))}
+             (:target icons) "Use as active color"]]
            [:div.converter-channels
             [converter-bar "R" r 255 "#f87171"]
             [converter-bar "G" g 255 "#34d399"]
@@ -1067,59 +1172,209 @@
                         (str/join "\n" (map (fn [c] (.toUpperCase c)) colors)))}
            (:clipboard icons) "Copy All"]]])]]))
 
-(def nav-items
-  [{:id "picker"    :icon :target      :label "Picker"}
-   {:id "converter" :icon :repeat      :label "Converter"}
-   {:id "blending"  :icon :layers      :label "Blending"}
-   {:id "tst"       :icon :grid        :label "Tints/Shades"}
-   {:id "gradient"  :icon :activity    :label "Gradients"}
-   {:id "alpha"     :icon :droplet     :label "Alpha"}
-   {:id "delta"     :icon :eye         :label "Delta E"}
-   {:id "kelvin"    :icon :thermometer :label "Kelvin"}
-   {:id "theme"     :icon :box         :label "Theme"}
-   {:id "contrast"  :icon :contrast    :label "Contrast"}
-   {:id "harmony"   :icon :aperture    :label "Harmony"}
-   {:id "palette"   :icon :palette     :label "Palette"}])
+(defn- scroll-to-section! [section-id behavior]
+  (when-let [el (js/document.getElementById section-id)]
+    (reset! scroll-spy-paused-until (+ (js/Date.now) 700))
+    (.scrollIntoView el #js {:behavior behavior :block "start"})))
 
-(defn section-nav []
-  [:nav.section-nav {:aria-label "Tool sections"}
-   (doall
-    (for [{:keys [id icon label]} nav-items]
-      ^{:key id}
-      [:a {:href (str "#" id)}
-       (get icons icon)
-       label]))])
+(defn- select-section! [section-id]
+  (reset! active-section section-id)
+  (sync-url! @color-picker-cursor section-id)
+  (scroll-to-section! section-id "smooth"))
+
+(defn- copy-share-link! []
+  (sync-url! @color-picker-cursor @active-section)
+  (copy-to-clipboard js/window.location.href))
+
+(defn- handle-toolbar-input-change [e]
+  (let [raw (-> e .-target .-value)]
+    (reset! toolbar-input raw)
+    (if (str/blank? raw)
+      (reset! toolbar-error "Enter a hex or CSS color")
+      (if-let [{:keys [hex]} (parse-color-input raw "auto")]
+        (do
+          (reset! toolbar-error nil)
+          (set-active-color! hex {:sync-input? false}))
+        (reset! toolbar-error "Invalid color")))))
+
+(defn- handle-toolbar-input-blur []
+  (when-not @toolbar-error
+    (reset! toolbar-input (.toUpperCase @color-picker-cursor))))
+
+(defn workspace-toolbar []
+  (let [active-hex @color-picker-cursor
+        input-val @toolbar-input
+        error-msg @toolbar-error
+        sync-all? @sync-all-cursor
+        current-section @active-section]
+    [:div.workspace-toolbar {:role "region" :aria-label "Active color workspace toolbar"}
+     [:div.workspace-toolbar__utility
+      [:div.workspace-toolbar__controls
+       [:div.toolbar-color-group
+        [:span.toolbar-swatch
+         {:style {:background-color active-hex}
+          :aria-hidden "true"}]
+        [:label.sr-only {:for "toolbar-color-input"} "Active color value"]
+        [:input#toolbar-color-input.toolbar-color-input
+         {:type "text"
+          :value input-val
+          :spell-check false
+          :placeholder "#3498DB or rgb(...)"
+          :aria-invalid (boolean error-msg)
+          :aria-describedby (when error-msg "toolbar-color-error")
+          :class (when error-msg "is-invalid")
+          :on-change handle-toolbar-input-change
+          :on-blur handle-toolbar-input-blur}]
+        (when error-msg
+          [:span#toolbar-color-error.toolbar-error {:role "alert"} error-msg])]
+       [:span.toolbar-divider {:aria-hidden "true"}]
+       [:button.toolbar-switch
+        {:type "button"
+         :role "switch"
+         :id "sync-all-toggle"
+         :aria-checked (str (boolean sync-all?))
+         :class (when sync-all? "is-on")
+         :on-click toggle-sync-all!}
+        [:span.toolbar-switch__track {:aria-hidden "true"}
+         [:span.toolbar-switch__thumb]]
+        [:span.toolbar-switch__label "Sync to all tools"]]
+       [:button.toolbar-btn
+        {:type "button"
+         :id "apply-all-btn"
+         :on-click apply-active-color-to-all!}
+        "Apply to all"]]
+      [:button.toolbar-share-btn
+       {:type "button"
+        :id "copy-share-link-btn"
+        :on-click copy-share-link!}
+       (:link icons)
+       [:span.toolbar-share-btn__label "Copy share link"]]]
+     [:nav.section-nav {:aria-label "Tool sections"}
+      (doall
+       (for [{:keys [id icon label]} nav-items
+             :let [active? (= current-section id)]]
+         ^{:key id}
+         [:a {:href (str "#" id)
+              :class (when active? "is-active")
+              :aria-current (when active? "location")
+              :on-click (fn [e]
+                          (.preventDefault e)
+                          (select-section! id))}
+          (get icons icon)
+          [:span label]]))]]))
 
 (defn toast-component []
-  (when-let [msg @toast]
-    [:div.toast msg]))
+  (when-let [{:keys [message action-label on-action]} @toast]
+    [:div.toast {:role "status" :aria-live "polite"}
+     [:span.toast__message message]
+     (when (and action-label on-action)
+       [:button.toast__action
+        {:type "button"
+         :on-click on-action}
+        action-label])]))
 
 (defn app []
   [:<>
    [toast-component]
-   [section-nav]
-   [:div {:id "picker"}    [color-picker-section]]
-   [:div {:id "converter"} [converter-section]]
-   [:div {:id "blending"}  [blending-section]]
-   [:div {:id "tst"}       [tst-section]]
-   [:div {:id "gradient"}  [gradient-section]]
-   [:div {:id "alpha"}     [alpha-section]]
-   [:div {:id "delta"}     [delta-section]]
-   [:div {:id "kelvin"}    [kelvin-section]]
-   [:div {:id "theme"}     [theme-generator-section]]
-   [:div {:id "contrast"}  [contrast-section]]
-   [:div {:id "harmony"}   [harmony-section]]
-   [:div {:id "palette"}   [palette-section]]])
+   [workspace-toolbar]
+   [:div.tool-anchor {:id "picker"}    [color-picker-section]]
+   [:div.tool-anchor {:id "converter"} [converter-section]]
+   [:div.tool-anchor {:id "blending"}  [blending-section]]
+   [:div.tool-anchor {:id "tst"}       [tst-section]]
+   [:div.tool-anchor {:id "gradient"}  [gradient-section]]
+   [:div.tool-anchor {:id "alpha"}     [alpha-section]]
+   [:div.tool-anchor {:id "delta"}     [delta-section]]
+   [:div.tool-anchor {:id "kelvin"}    [kelvin-section]]
+   [:div.tool-anchor {:id "theme"}     [theme-generator-section]]
+   [:div.tool-anchor {:id "contrast"}  [contrast-section]]
+   [:div.tool-anchor {:id "harmony"}   [harmony-section]]
+   [:div.tool-anchor {:id "palette"}   [palette-section]]])
+
+(defn- parse-url-color [raw]
+  (when (and raw (not (str/blank? raw)))
+    (let [trimmed (str/trim raw)
+          candidate (if (re-matches #"^[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$" trimmed)
+                      (str "#" trimmed)
+                      trimmed)]
+      (:hex (parse-color-input candidate "auto")))))
+
+(defn- hydrate-from-url! []
+  (when (exists? js/window)
+    (let [params (js/URLSearchParams. js/window.location.search)
+          raw-color (.get params "color")
+          raw-section (or (.get params "section")
+                          (let [h (str/replace (or js/window.location.hash "") #"^#" "")]
+                            (when (seq h) h)))
+          parsed-hex (parse-url-color raw-color)
+          target-section (when (contains? valid-section-ids raw-section)
+                           raw-section)]
+      (when parsed-hex
+        (let [normalized (str/lower-case parsed-hex)]
+          (swap! state assoc :color-picker normalized)
+          (reset! toolbar-input (.toUpperCase normalized))
+          (reset! toolbar-error nil)))
+      (when target-section
+        (reset! active-section target-section)
+        (reset! scroll-spy-paused-until (+ (js/Date.now) 1200)))
+      {:section target-section})))
+
+(defn- compute-visible-section []
+  (let [offset 140]
+    (reduce (fn [current {:keys [id]}]
+              (if-let [el (js/document.getElementById id)]
+                (let [top (.-top (.getBoundingClientRect el))]
+                  (if (<= top offset) id current))
+                current))
+            "picker"
+            nav-items)))
+
+(defn- init-scroll-spy! []
+  (when-not @scroll-spy-initialized?
+    (reset! scroll-spy-initialized? true)
+    (let [ticking? (atom false)]
+      (.addEventListener
+       js/window
+       "scroll"
+       (fn []
+         (when-not @ticking?
+           (reset! ticking? true)
+           (js/requestAnimationFrame
+            (fn []
+              (reset! ticking? false)
+              (when (>= (js/Date.now) @scroll-spy-paused-until)
+                (let [next-sec (compute-visible-section)]
+                  (when (not= next-sec @active-section)
+                    (reset! active-section next-sec)
+                    (sync-url! @color-picker-cursor next-sec))))))))
+       #js {:passive true}))))
 
 (defonce toggle-root
   (when-let [el (js/document.getElementById "theme-toggle-mount")]
     (rdomc/create-root el)))
 
+(defn- scroll-to-section-when-ready!
+  ([section-id behavior]
+   (scroll-to-section-when-ready! section-id behavior 20))
+  ([section-id behavior attempts-left]
+   (if-let [el (js/document.getElementById section-id)]
+     (do
+       (reset! scroll-spy-paused-until (+ (js/Date.now) 800))
+       (.scrollIntoView el #js {:behavior behavior :block "start"}))
+     (when (pos? attempts-left)
+       (js/requestAnimationFrame
+        #(scroll-to-section-when-ready! section-id behavior (dec attempts-left)))))))
+
 (defn init []
   (init-theme!)
-  (when toggle-root
-    (rdomc/render toggle-root [theme-toggle]))
-  (start! {:body [#'app]
-           :title-prefix "Reagent: "
-           :css-infiles ["site/public/css/examples.css"
-                         "site/public/css/main.css"]}))
+  (let [{:keys [section]} (hydrate-from-url!)]
+    (when toggle-root
+      (rdomc/render toggle-root [theme-toggle]))
+    (start! {:body [#'app]
+             :title-prefix "Reagent: "
+             :css-infiles ["site/public/css/examples.css"
+                           "site/public/css/main.css"]})
+    (js/requestAnimationFrame
+     (fn []
+       (when section
+         (scroll-to-section-when-ready! section "instant"))
+       (init-scroll-spy!)))))
