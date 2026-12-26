@@ -1653,12 +1653,112 @@
                   (Math/pow (- a2 a1) 2)
                   (Math/pow (- b2 b1) 2)))))
 
+(def ^:private deg->rad (/ Math/PI 180.0))
+(def ^:private rad->deg (/ 180.0 Math/PI))
+(def ^:private pow-25-7 (Math/pow 25.0 7.0))
+
+(defn- lab-delta-e-2000
+  "CIEDE2000 color difference between two CIE L*a*b* triples (kL=kC=kH=1),
+   following Sharma, Wu, and Dalal (2005)."
+  [[l1 a1 b1] [l2 a2 b2]]
+  (let [l1 (double l1) a1 (double a1) b1 (double b1)
+        l2 (double l2) a2 (double a2) b2 (double b2)
+        c1 (Math/sqrt (+ (* a1 a1) (* b1 b1)))
+        c2 (Math/sqrt (+ (* a2 a2) (* b2 b2)))
+        c-bar (/ (+ c1 c2) 2.0)
+        c-bar-7 (Math/pow c-bar 7.0)
+        g (* 0.5 (- 1.0 (Math/sqrt (/ c-bar-7 (+ c-bar-7 pow-25-7)))))
+        a1' (* (+ 1.0 g) a1)
+        a2' (* (+ 1.0 g) a2)
+        c1' (Math/sqrt (+ (* a1' a1') (* b1 b1)))
+        c2' (Math/sqrt (+ (* a2' a2') (* b2 b2)))
+        hue' (fn [b a']
+               (if (and (zero? b) (zero? a'))
+                 0.0
+                 (let [h (mod (* (Math/atan2 b a') rad->deg) 360.0)]
+                   (+ 0.0 h))))
+        h1' (hue' b1 a1')
+        h2' (hue' b2 a2')
+        dl' (- l2 l1)
+        dc' (- c2' c1')
+        c1'c2' (* c1' c2')
+        dh' (let [diff (- h2' h1')]
+              (cond
+                (zero? c1'c2') 0.0
+                (<= (Math/abs (double diff)) 180.0) diff
+                (> diff 180.0) (- diff 360.0)
+                :else (+ diff 360.0)))
+        dH' (* 2.0 (Math/sqrt c1'c2') (Math/sin (* (/ dh' 2.0) deg->rad)))
+        l-bar' (/ (+ l1 l2) 2.0)
+        c-bar' (/ (+ c1' c2') 2.0)
+        h-bar' (let [sum (+ h1' h2')
+                     abs-diff (Math/abs (double (- h1' h2')))]
+                 (cond
+                   (zero? c1'c2') sum
+                   (<= abs-diff 180.0) (/ sum 2.0)
+                   (< sum 360.0) (/ (+ sum 360.0) 2.0)
+                   :else (/ (- sum 360.0) 2.0)))
+        t (+ 1.0
+             (* -0.17 (Math/cos (* (- h-bar' 30.0) deg->rad)))
+             (* 0.24 (Math/cos (* 2.0 h-bar' deg->rad)))
+             (* 0.32 (Math/cos (* (+ (* 3.0 h-bar') 6.0) deg->rad)))
+             (* -0.20 (Math/cos (* (- (* 4.0 h-bar') 63.0) deg->rad))))
+        d-theta (* 30.0 (Math/exp (- (Math/pow (/ (- h-bar' 275.0) 25.0) 2.0))))
+        c-bar'-7 (Math/pow c-bar' 7.0)
+        rc (* 2.0 (Math/sqrt (/ c-bar'-7 (+ c-bar'-7 pow-25-7))))
+        l-50-sq (Math/pow (- l-bar' 50.0) 2.0)
+        sl (+ 1.0 (/ (* 0.015 l-50-sq) (Math/sqrt (+ 20.0 l-50-sq))))
+        sc (+ 1.0 (* 0.045 c-bar'))
+        sh (+ 1.0 (* 0.015 c-bar' t))
+        rt (* (- (Math/sin (* 2.0 d-theta deg->rad))) rc)
+        dl-term (/ dl' sl)
+        dc-term (/ dc' sc)
+        dH-term (/ dH' sh)]
+    (Math/sqrt (+ (* dl-term dl-term)
+                  (* dc-term dc-term)
+                  (* dH-term dH-term)
+                  (* rt dc-term dH-term)))))
+
+(defn delta-e-2000
+  "Calculate perceptual color difference using the CIEDE2000 formula over
+   CIE L*a*b* coordinates (kL=kC=kH=1). More perceptually uniform than
+   CIE76, especially for saturated colors and blues."
+  [color1 color2]
+  (lab-delta-e-2000 (rgb->lab (->rgb color1))
+                    (rgb->lab (->rgb color2))))
+
+(declare rgb->oklab)
+
+(defn delta-e-ok
+  "Calculate perceptual color difference as Euclidean distance in Oklab.
+   Returns 0.0 for identical colors, ~0.02 at just noticeable difference,
+   and 1.0 between black and white."
+  [color1 color2]
+  (let [[l1 a1 b1] (rgb->oklab (->rgb color1))
+        [l2 a2 b2] (rgb->oklab (->rgb color2))
+        dl (- l2 l1)
+        da (- a2 a1)
+        db (- b2 b1)]
+    (Math/sqrt (+ (* dl dl) (* da da) (* db db)))))
+
 (defn perceptually-similar?
   "Check if two colors are perceptually similar using Delta E.
-   Default threshold of 2.3 is the JND (Just Noticeable Difference)"
-  ([color1 color2] (perceptually-similar? color1 color2 2.3))
-  ([color1 color2 threshold]
-   (<= (delta-e color1 color2) (or threshold 2.3))))
+   Algorithm may be :cie76 (default), :ciede2000, or :oklab.
+   Default threshold is 2.3 for :cie76 and :ciede2000 (JND), and 0.02
+   for :oklab."
+  ([color1 color2] (perceptually-similar? color1 color2 nil :cie76))
+  ([color1 color2 threshold] (perceptually-similar? color1 color2 threshold :cie76))
+  ([color1 color2 threshold algorithm]
+   (let [algorithm (or algorithm :cie76)
+         [diff-fn default-threshold]
+         (case algorithm
+           (:cie76 :delta-e) [delta-e 2.3]
+           :ciede2000 [delta-e-2000 2.3]
+           :oklab [delta-e-ok 0.02]
+           (throw (ex-info (str "Unknown Delta E algorithm: " algorithm)
+                           {:algorithm algorithm
+                            :valid [:cie76 :ciede2000 :oklab]})))]
+     (<= (diff-fn color1 color2) (or threshold default-threshold)))))
 
 ;; =============================================================================
 ;; Color Temperature (Kelvin)
@@ -1937,6 +2037,66 @@
    gamut like oklab->hex."
   [oklch]
   (oklab->hex (oklch->oklab oklch)))
+
+;; =============================================================================
+;; Color Vision Deficiency (CVD) Simulation
+;; =============================================================================
+
+(def ^:private cvd-matrices
+  "Linear sRGB 3x3 simulation matrices for full-severity color vision
+   deficiencies. Dichromacy matrices follow Machado, Oliveira, and
+   Fernandes (2009); achromatopsia uses sRGB linear luminance weights."
+  {:protanopia
+   [[0.152286 1.052583 -0.204868]
+    [0.114503 0.786281 0.099216]
+    [-0.003882 -0.048116 1.051998]]
+   :deuteranopia
+   [[0.367322 0.860646 -0.227968]
+    [0.280085 0.672501 0.047413]
+    [-0.011820 0.042940 0.968881]]
+   :tritanopia
+   [[1.255528 -0.076749 -0.178779]
+    [-0.078411 0.930809 0.147602]
+    [0.004733 0.691367 0.303900]]
+   :achromatopsia
+   [[0.2126 0.7152 0.0722]
+    [0.2126 0.7152 0.0722]
+    [0.2126 0.7152 0.0722]]})
+
+(defn simulate-cvd
+  "Simulate how a color appears under a color vision deficiency.
+   `deficiency` must be :protanopia, :deuteranopia, :tritanopia, or
+   :achromatopsia. Optional `severity` from 0.0 (normal vision) to 1.0
+   (full deficiency, default 1.0). Performs the matrix transform in linear
+   sRGB and clamps output channels to 0-255."
+  ([color deficiency] (simulate-cvd color deficiency 1.0))
+  ([color deficiency severity]
+   (let [matrix (get cvd-matrices deficiency)
+         severity (if (nil? severity) 1.0 severity)]
+     (when-not matrix
+       (throw (ex-info (str "Unknown CVD deficiency: " deficiency)
+                       {:deficiency deficiency
+                        :valid [:protanopia :deuteranopia
+                                :tritanopia :achromatopsia]})))
+     (when-not (and (number? severity) (finite? severity) (<= 0 severity 1))
+       (throw (ex-info "CVD severity must be a number between 0.0 and 1.0"
+                       {:severity severity})))
+     (let [rgb (->rgb color)]
+       (if (zero? severity)
+         (like-input color (mapv round-int (clamp-rgb rgb)))
+         (let [s (double severity)
+               inv-s (- 1.0 s)
+               [rl gl bl] (mapv #(to-linear-rgb (/ % 255.0)) rgb)
+               [[m00 m01 m02]
+                [m10 m11 m12]
+                [m20 m21 m22]] matrix
+               sr (+ (* inv-s rl) (* s (+ (* m00 rl) (* m01 gl) (* m02 bl))))
+               sg (+ (* inv-s gl) (* s (+ (* m10 rl) (* m11 gl) (* m12 bl))))
+               sb (+ (* inv-s bl) (* s (+ (* m20 rl) (* m21 gl) (* m22 bl))))
+               srgb (clamp-rgb [(* 255.0 (to-gamma-rgb sr))
+                                (* 255.0 (to-gamma-rgb sg))
+                                (* 255.0 (to-gamma-rgb sb))])]
+           (like-input color (mapv round-int srgb))))))))
 
 ;; =============================================================================
 ;; Colorspace implementations

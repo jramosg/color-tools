@@ -913,6 +913,8 @@ public var, including new additions to the library.
 | `dark?` | `info`, `is` |
 | `darken` | `darken` |
 | `delta-e` | `distance` |
+| `delta-e-2000` | `distance` |
+| `delta-e-ok` | `distance` |
 | `desaturate` | `desaturate` |
 | `find-accessible-color` | `accessible` |
 | `generate-palette` | `palette` |
@@ -972,6 +974,7 @@ public var, including new additions to the library.
 | `shade` | `shade` |
 | `shades` | `shades` |
 | `similar?` | `similar` |
+| `simulate-cvd` | `simulate` |
 | `split-complementary` | `palette` |
 | `temperature` | `info`, `temperature` |
 | `tetradic` | `palette` |

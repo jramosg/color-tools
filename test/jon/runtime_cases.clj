@@ -44,8 +44,10 @@
      (for [space [:rgb :hsl :hsv]]
        (input :interpolate [hex other] (/ 2.0 3) space))
      (for [op [:mix :blend-multiply :blend-screen :blend-overlay
-               :contrast-ratio]]
+               :contrast-ratio :delta-e-2000 :delta-e-ok]]
        (input op hex other))
+     (for [deficiency [:protanopia :deuteranopia :tritanopia :achromatopsia]]
+       (input :simulate-cvd hex deficiency 1.0))
      (for [level [:aa :aa-large :aaa]]
        (input :accessible? hex other level))
      [(input :find-accessible-color other hex :aa)

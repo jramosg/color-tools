@@ -738,7 +738,19 @@
            (out "distance" "#3498db" "#2980b9" "--json")))
     (is (= (str (ct/delta-e "#3498db" "#2980b9") "\n")
            (out "distance" "#3498db" "#2980b9" "--metric" "delta-e"
-                "--json"))))
+                "--json")))
+    (is (= (str (ct/delta-e-2000 "#3498db" "#2980b9") "\n")
+           (out "distance" "#3498db" "#2980b9" "--metric" "ciede2000"
+                "--json")))
+    (is (= (str (ct/delta-e-2000 "#3498db" "#2980b9") "\n")
+           (out "distance" "#3498db" "#2980b9" "--metric" "ciede2000"
+                "--edn")))
+    (is (= (str (ct/delta-e-ok "#3498db" "#2980b9") "\n")
+           (out "distance" "#3498db" "#2980b9" "--metric" "oklab"
+                "--json")))
+    (is (= (str (ct/delta-e-ok "#3498db" "#2980b9") "\n")
+           (out "distance" "#3498db" "#2980b9" "--metric" "oklab"
+                "--edn"))))
   (testing "similar"
     (is (= ["metric     rgb"
             "distance   1.4142"
@@ -750,7 +762,41 @@
       ["#3498db" "#2980b9" "--threshold" "40"] 1
       ["#3498db" "#3499dc" "--metric" "delta-e"] 0
       ["#3498db" "#2980b9" "--metric" "delta-e"] 1
-      ["#3498db" "#2980b9" "--metric" "delta-e" "--threshold" "11"] 0))
+      ["#3498db" "#2980b9" "--metric" "delta-e" "--threshold" "11"] 0
+      ["#3498db" "#3499dc" "--metric" "ciede2000"] 0
+      ["#3498db" "#2980b9" "--metric" "ciede2000"] 1
+      ["#3498db" "#2980b9" "--metric" "ciede2000" "--threshold" "10"] 0
+      ["#3498db" "#3499dc" "--metric" "oklab"] 0
+      ["#3498db" "#2980b9" "--metric" "oklab"] 1
+      ["#3498db" "#2980b9" "--metric" "oklab" "--threshold" "0.2"] 0)
+    (is (str/includes?
+         (out "similar" "#3498db" "#3499dc" "--metric" "ciede2000" "--json")
+         "\"metric\": \"ciede2000\""))
+    (is (str/includes?
+         (out "similar" "#3498db" "#3499dc" "--metric" "oklab" "--edn")
+         ":metric :oklab")))
+  (testing "simulate"
+    (let [expected (ct/simulate-cvd "#e74c3c" :deuteranopia 1.0)
+          expected2 (ct/simulate-cvd "#2ecc71" :deuteranopia 1.0)]
+      (is (= [expected] (lines "simulate" "deuteranopia" "#e74c3c")))
+      (is (= (str "\"" expected "\"\n")
+             (out "simulate" "deuteranopia" "#e74c3c" "--json")))
+      (is (= (str "\"" expected "\"\n")
+             (out "simulate" "deuteranopia" "#e74c3c" "--edn")))
+      (is (= (str "[\"" expected "\", \"" expected2 "\"]\n")
+             (out "simulate" "deuteranopia" "#e74c3c" "#2ecc71" "--json")))
+      (is (= (str "[\"" expected "\" \"" expected2 "\"]\n")
+             (out "simulate" "deuteranopia" "#e74c3c" "#2ecc71" "--edn"))))
+    (is (= ["#e74c3c"]
+           (lines "simulate" "protanopia" "#e74c3c" "--severity" "0")))
+    (is (= [(ct/simulate-cvd "#3498db" :tritanopia 0.5)]
+           (lines "simulate" "tritanopia" "#3498db" "--severity" "0.5")))
+    (is (= [(ct/simulate-cvd "#e74c3c" :achromatopsia 1.0)]
+           (lines "simulate" "achromatopsia" "#e74c3c")))
+    (is (fails-with? 2 "DEFICIENCY must be one of protanopia, deuteranopia"
+                     "simulate" "unknown" "#e74c3c"))
+    (is (fails-with? 2 "--severity must be from 0 to 1"
+                     "simulate" "protanopia" "#e74c3c" "--severity" "2")))
   (testing "is"
     (are [args exit expected]
          (= {:exit exit :out expected :err ""} (apply run "is" args))
@@ -795,7 +841,8 @@
         (doseq [command (map :name commands/commands)]
           (is (str/includes? script command)))
         (doseq [word ["help" "completions" "to" "dark-selector" "oklch"
-                      "split-complementary" "aa-large" "delta-e" "vibrant"]]
+                      "split-complementary" "aa-large" "delta-e" "ciede2000"
+                      "oklab" "protanopia" "simulate" "vibrant"]]
           (is (str/includes? script word) word)))))
   (testing "fish completes global options before a command"
     (is (str/includes?
