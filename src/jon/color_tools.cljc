@@ -1525,15 +1525,63 @@
 ;; Color Interpolation
 ;; =============================================================================
 
+(declare rgb->oklab oklab->rgb rgb->oklch oklch->rgb)
+
+(def ^:private achromatic-chroma
+  "Chroma below which a color counts as gray and its hue as 0. Grays
+   converted from sRGB carry float noise around 2e-8."
+  1e-6)
+
+(def ^:private interpolation-spaces
+  #{:rgb :hsl :hsv :oklab :oklch})
+
+(def ^:private hue-modes
+  #{:shorter :longer :increasing :decreasing})
+
+(defn- validate-interpolation-opts!
+  [color-space hue-mode]
+  (when-not (contains? interpolation-spaces color-space)
+    (throw (ex-info (str "Unsupported color space: " color-space)
+                    {:color-space color-space
+                     :supported [:rgb :hsl :hsv :oklab :oklch]})))
+  (when-not (contains? hue-modes hue-mode)
+    (throw (ex-info (str "Unsupported hue mode: " hue-mode)
+                    {:hue-mode hue-mode
+                     :supported [:shorter :longer :increasing :decreasing]}))))
+
+(defn- interpolate-hue
+  "Interpolate between hues `h1` and `h2` (in degrees, [0, 360)) at `t`
+   using CSS Color 4 hue interpolation `hue-mode`."
+  [h1 h2 t hue-mode]
+  (let [diff (- h2 h1)
+        diff (case hue-mode
+               :shorter (cond
+                          (> diff 180) (- diff 360)
+                          (< diff -180) (+ diff 360)
+                          :else diff)
+               :longer (cond
+                         (and (> diff 0) (< diff 180)) (- diff 360)
+                         (and (> diff -180) (<= diff 0)) (+ diff 360)
+                         :else diff)
+               :increasing (if (< diff 0) (+ diff 360) diff)
+               :decreasing (if (> diff 0) (- diff 360) diff))]
+    (+ 0.0 (mod (+ h1 (* diff t)) 360))))
+
 (defn interpolate
   "Interpolate between multiple colors at given position (0-1).
-   Can use different color spaces: :rgb (default), :hsl, or :hsv.
+   Can use different color spaces: :rgb (default), :hsl, :hsv, :oklab,
+   or :oklch. For polar spaces (:hsl, :hsv, :oklch), `hue-mode` controls
+   the hue path: :shorter (default), :longer, :increasing, or :decreasing.
    Working coordinates and vector results keep full precision. Hex and
    Color results quantize once to 8-bit channels."
-  ([colors position] (interpolate colors position :rgb))
+  ([colors position] (interpolate colors position :rgb :shorter))
   ([colors position color-space]
+   (interpolate colors position color-space :shorter))
+  ([colors position color-space hue-mode]
    (let [position (inexact position)
          color-space (or color-space :rgb)
+         hue-mode (or hue-mode :shorter)
+         _ (validate-interpolation-opts! color-space hue-mode)
          n (count colors)
          _ (when (< n 2)
              (throw (ex-info "Need at least 2 colors to interpolate"
@@ -1551,6 +1599,10 @@
                          (rgb->hsl-coords (->rgb color2))]
                    :hsv [(rgb->hsv-coords (->rgb color1))
                          (rgb->hsv-coords (->rgb color2))]
+                   :oklab [(rgb->oklab (->rgb color1))
+                           (rgb->oklab (->rgb color2))]
+                   :oklch [(rgb->oklch (->rgb color1))
+                           (rgb->oklch (->rgb color2))]
                    :rgb [(->rgb color1) (->rgb color2)])
 
          ;; Interpolate each component
@@ -1558,28 +1610,42 @@
                               (+ v1 (* (- v2 v1) segment-pos)))
                             c1 c2)
 
-         ;; Handle hue interpolation specially (shortest path around circle)
-         interpolated (if (#{:hsl :hsv} color-space)
+         ;; Handle hue interpolation specially for polar spaces
+         interpolated (case color-space
+                        (:hsl :hsv)
                         (let [[h1] c1
                               [h2] c2
-                              ;; Find shortest hue path
-                              diff (- h2 h1)
-                              diff (cond
-                                     (> diff 180) (- diff 360)
-                                     (< diff -180) (+ diff 360)
-                                     :else diff)
-                              h-interp (mod (+ h1 (* diff segment-pos)) 360)]
+                              h-interp (interpolate-hue
+                                        h1 h2 segment-pos hue-mode)]
                           [h-interp
                            (nth interpolated 1)
                            (nth interpolated 2)])
+
+                        :oklch
+                        (let [[_ ch1 h1] c1
+                              [_ ch2 h2] c2
+                              achrom1? (< ch1 achromatic-chroma)
+                              achrom2? (< ch2 achromatic-chroma)
+                              h-interp (cond
+                                         (and achrom1? achrom2?) 0.0
+                                         achrom1? h2
+                                         achrom2? h1
+                                         :else (interpolate-hue
+                                                h1 h2 segment-pos hue-mode))]
+                          [(nth interpolated 0)
+                           (nth interpolated 1)
+                           h-interp])
+
                         interpolated)
 
          ;; Convert back to original format
-         ;; These spaces stay in sRGB; clamp floating-point boundary noise.
+         ;; Clamp out-of-gamut channels and floating-point boundary noise.
          result (clamp-rgb
                  (case color-space
                    :hsl (hsl->rgb-coords interpolated)
                    :hsv (hsv->rgb-coords interpolated)
+                   :oklab (oklab->rgb interpolated)
+                   :oklch (oklch->rgb interpolated)
                    :rgb interpolated))]
 
      (cond
@@ -1588,14 +1654,20 @@
        :else result))))
 
 (defn gradient
-  "Generate a gradient with n steps between colors"
-  ([colors steps] (gradient colors steps :rgb))
-  ([colors steps color-space]
-   (let [color-space (or color-space :rgb)]
+  "Generate a gradient with n steps between colors.
+   Supports :rgb (default), :hsl, :hsv, :oklab, and :oklch color spaces,
+   and optional `hue-mode` (:shorter, :longer, :increasing, :decreasing)
+   for polar spaces."
+  ([colors steps] (gradient colors steps :rgb :shorter))
+  ([colors steps color-space] (gradient colors steps color-space :shorter))
+  ([colors steps color-space hue-mode]
+   (let [color-space (or color-space :rgb)
+         hue-mode (or hue-mode :shorter)]
+     (validate-interpolation-opts! color-space hue-mode)
      (if (= steps 1)
        (take 1 colors)
        (for [i (range steps)]
-         (interpolate colors (/ i (dec steps)) color-space))))))
+         (interpolate colors (/ i (dec steps)) color-space hue-mode))))))
 
 ;; =============================================================================
 ;; Perceptual Color Difference (Delta E)
@@ -1884,11 +1956,6 @@
 ;; =============================================================================
 ;; OKLCh
 ;; =============================================================================
-
-(def ^:private achromatic-chroma
-  "Chroma below which a color counts as gray and its hue as 0. Grays
-   converted from sRGB carry float noise around 2e-8."
-  1e-6)
 
 (defn- valid-oklch?
   [oklch]
