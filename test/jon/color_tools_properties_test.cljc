@@ -182,8 +182,11 @@
    kind
    {:lighten (sut/lighten color amount)
     :darken (sut/darken color amount)
+    :saturate (sut/saturate color amount)
+    :desaturate (sut/desaturate color amount)
     :adjust-hue (sut/adjust-hue color degrees)
     :invert (sut/invert color)
+    :grayscale (sut/grayscale color)
     :complementary (sut/complementary color)
     :mix (sut/mix color other amount)
     :blend-multiply (sut/blend-multiply color other)
@@ -194,10 +197,6 @@
     :tone (sut/tone color amount)})
   (let [hex-or-rgb (if (= kind :hex) :hex :rgb)
         target (sut/find-accessible-color other color :aaa)]
-    (check-results! hex-or-rgb
-                    {:saturate (sut/saturate color amount)
-                     :desaturate (sut/desaturate color amount)
-                     :grayscale (sut/grayscale color)})
     (when (some? target)
       (check-results! hex-or-rgb {:find-accessible-color target}))
     (check-palette! hex-or-rgb :monochromatic steps
