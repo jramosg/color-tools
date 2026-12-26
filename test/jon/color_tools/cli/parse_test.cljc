@@ -22,14 +22,23 @@
       "  #fff  " [:hex [255 255 255 1.0]]
       "navy" [:name [0 0 128 1.0]]
       "Navy" [:name [0 0 128 1.0]]
+      "rebeccapurple" [:name [102 51 153 1.0]]
+      "cornflowerblue" [:name [100 149 237 1.0]]
+      "transparent" [:name [0 0 0 0.0]]
       "rgb(52,152,219)" [:rgb [52 152 219 1.0]]
       "RGB( 52 152 219 )" [:rgb [52 152 219 1.0]]
       "rgba(52, 152, 219, 0.5)" [:rgba [52 152 219 0.5]]))
+  (testing "CLI parses all 148 CSS Color 4 names identically to core"
+    (doseq [[color-name hex] ct/color-names]
+      (is (= [:name (ct/->rgba (ct/color hex))] (parsed color-name))
+          color-name)))
   (testing "hex with an alpha channel"
     (are [input expected] (close-color? (parsed input) expected)
       "#3498dbff" [:hex [52 152 219 1.0]]
       "#3498DB00" [:hex [52 152 219 0.0]]
-      "#f00f" [:hex [255 0 0 1.0]])
+      "#f00f" [:hex [255 0 0 1.0]]
+      "#f08c" [:hex [255 0 136 0.8]]
+      "#ff0088cc" [:hex [255 0 136 0.8]])
     (is (= [:hex [52 152 219]]
            (update (parsed "#3498db80") 1 pop)))
     (is (< 0.5019 (peek (second (parsed "#3498db80"))) 0.502))

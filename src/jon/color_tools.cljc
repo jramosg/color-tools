@@ -6,27 +6,157 @@
       [clojure.string :as str]))
 
 (def color-names
-  "Map of lowercase CSS color names to hex strings, such as \"red\" to
-   \"#ff0000\"."
-  {"red" "#ff0000"
-   "green" "#008000"
-   "blue" "#0000ff"
-   "yellow" "#ffff00"
-   "orange" "#ffa500"
-   "purple" "#800080"
-   "pink" "#ffc0cb"
-   "brown" "#a52a2a"
+  "Sorted map of all 148 lowercase W3C CSS Color 4 named colors to hex
+   strings, such as \"red\" to \"#ff0000\"."
+  (sorted-map
+   "aliceblue" "#f0f8ff"
+   "antiquewhite" "#faebd7"
+   "aqua" "#00ffff"
+   "aquamarine" "#7fffd4"
+   "azure" "#f0ffff"
+   "beige" "#f5f5dc"
+   "bisque" "#ffe4c4"
    "black" "#000000"
-   "white" "#ffffff"
-   "gray" "#808080"
+   "blanchedalmond" "#ffebcd"
+   "blue" "#0000ff"
+   "blueviolet" "#8a2be2"
+   "brown" "#a52a2a"
+   "burlywood" "#deb887"
+   "cadetblue" "#5f9ea0"
+   "chartreuse" "#7fff00"
+   "chocolate" "#d2691e"
+   "coral" "#ff7f50"
+   "cornflowerblue" "#6495ed"
+   "cornsilk" "#fff8dc"
+   "crimson" "#dc143c"
    "cyan" "#00ffff"
-   "magenta" "#ff00ff"
+   "darkblue" "#00008b"
+   "darkcyan" "#008b8b"
+   "darkgoldenrod" "#b8860b"
+   "darkgray" "#a9a9a9"
+   "darkgreen" "#006400"
+   "darkgrey" "#a9a9a9"
+   "darkkhaki" "#bdb76b"
+   "darkmagenta" "#8b008b"
+   "darkolivegreen" "#556b2f"
+   "darkorange" "#ff8c00"
+   "darkorchid" "#9932cc"
+   "darkred" "#8b0000"
+   "darksalmon" "#e9967a"
+   "darkseagreen" "#8fbc8f"
+   "darkslateblue" "#483d8b"
+   "darkslategray" "#2f4f4f"
+   "darkslategrey" "#2f4f4f"
+   "darkturquoise" "#00ced1"
+   "darkviolet" "#9400d3"
+   "deeppink" "#ff1493"
+   "deepskyblue" "#00bfff"
+   "dimgray" "#696969"
+   "dimgrey" "#696969"
+   "dodgerblue" "#1e90ff"
+   "firebrick" "#b22222"
+   "floralwhite" "#fffaf0"
+   "forestgreen" "#228b22"
+   "fuchsia" "#ff00ff"
+   "gainsboro" "#dcdcdc"
+   "ghostwhite" "#f8f8ff"
+   "gold" "#ffd700"
+   "goldenrod" "#daa520"
+   "gray" "#808080"
+   "green" "#008000"
+   "greenyellow" "#adff2f"
+   "grey" "#808080"
+   "honeydew" "#f0fff0"
+   "hotpink" "#ff69b4"
+   "indianred" "#cd5c5c"
+   "indigo" "#4b0082"
+   "ivory" "#fffff0"
+   "khaki" "#f0e68c"
+   "lavender" "#e6e6fa"
+   "lavenderblush" "#fff0f5"
+   "lawngreen" "#7cfc00"
+   "lemonchiffon" "#fffacd"
+   "lightblue" "#add8e6"
+   "lightcoral" "#f08080"
+   "lightcyan" "#e0ffff"
+   "lightgoldenrodyellow" "#fafad2"
+   "lightgray" "#d3d3d3"
+   "lightgreen" "#90ee90"
+   "lightgrey" "#d3d3d3"
+   "lightpink" "#ffb6c1"
+   "lightsalmon" "#ffa07a"
+   "lightseagreen" "#20b2aa"
+   "lightskyblue" "#87cefa"
+   "lightslategray" "#778899"
+   "lightslategrey" "#778899"
+   "lightsteelblue" "#b0c4de"
+   "lightyellow" "#ffffe0"
    "lime" "#00ff00"
+   "limegreen" "#32cd32"
+   "linen" "#faf0e6"
+   "magenta" "#ff00ff"
    "maroon" "#800000"
+   "mediumaquamarine" "#66cdaa"
+   "mediumblue" "#0000cd"
+   "mediumorchid" "#ba55d3"
+   "mediumpurple" "#9370db"
+   "mediumseagreen" "#3cb371"
+   "mediumslateblue" "#7b68ee"
+   "mediumspringgreen" "#00fa9a"
+   "mediumturquoise" "#48d1cc"
+   "mediumvioletred" "#c71585"
+   "midnightblue" "#191970"
+   "mintcream" "#f5fffa"
+   "mistyrose" "#ffe4e1"
+   "moccasin" "#ffe4b5"
+   "navajowhite" "#ffdead"
    "navy" "#000080"
+   "oldlace" "#fdf5e6"
    "olive" "#808000"
+   "olivedrab" "#6b8e23"
+   "orange" "#ffa500"
+   "orangered" "#ff4500"
+   "orchid" "#da70d6"
+   "palegoldenrod" "#eee8aa"
+   "palegreen" "#98fb98"
+   "paleturquoise" "#afeeee"
+   "palevioletred" "#db7093"
+   "papayawhip" "#ffefd5"
+   "peachpuff" "#ffdab9"
+   "peru" "#cd853f"
+   "pink" "#ffc0cb"
+   "plum" "#dda0dd"
+   "powderblue" "#b0e0e6"
+   "purple" "#800080"
+   "rebeccapurple" "#663399"
+   "red" "#ff0000"
+   "rosybrown" "#bc8f8f"
+   "royalblue" "#4169e1"
+   "saddlebrown" "#8b4513"
+   "salmon" "#fa8072"
+   "sandybrown" "#f4a460"
+   "seagreen" "#2e8b57"
+   "seashell" "#fff5ee"
+   "sienna" "#a0522d"
    "silver" "#c0c0c0"
-   "teal" "#008080"})
+   "skyblue" "#87ceeb"
+   "slateblue" "#6a5acd"
+   "slategray" "#708090"
+   "slategrey" "#708090"
+   "snow" "#fffafa"
+   "springgreen" "#00ff7f"
+   "steelblue" "#4682b4"
+   "tan" "#d2b48c"
+   "teal" "#008080"
+   "thistle" "#d8bfd8"
+   "tomato" "#ff6347"
+   "turquoise" "#40e0d0"
+   "violet" "#ee82ee"
+   "wheat" "#f5deb3"
+   "white" "#ffffff"
+   "whitesmoke" "#f5f5f5"
+   "yellow" "#ffff00"
+   "yellowgreen" "#9acd32"))
 
 ;; =============================================================================
 ;; Utility Functions
@@ -178,11 +308,15 @@
 ;; =============================================================================
 
 (defn valid-hex?
-  "Check if string is a valid 3- or 6-digit hex color, with or without a
-   leading #. Returns true or false."
+  "Check if string is a valid 3- or 6-digit hex color (with or without a
+   leading #), or a 4- or 8-digit hex color with alpha (leading # required).
+   Returns true or false."
   [hex]
-  (boolean (and (string? hex)
-                (re-matches #"^#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$" hex))))
+  (boolean
+   (and (string? hex)
+        (re-matches
+         #"^(?:#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})|#(?:[0-9a-fA-F]{4}|[0-9a-fA-F]{8}))$"
+         hex))))
 
 (defn valid-rgb?
   "Check if vector is a valid RGB color"
@@ -267,10 +401,11 @@
 ;; =============================================================================
 
 (defn normalize-hex
-  "Normalize hex color to 6 characters with #"
+  "Normalize a 3-, 4-, 6- or 8-digit hex color to #rrggbb or #rrggbbaa."
   [hex]
-  (let [clean-hex (str/replace hex #"^#" "")]
-    (str "#" (if (= 3 (count clean-hex))
+  (let [clean-hex (str/replace hex #"^#" "")
+        len (count clean-hex)]
+    (str "#" (if (or (= 3 len) (= 4 len))
                (apply str (mapcat #(repeat 2 %) clean-hex))
                clean-hex))))
 
@@ -310,12 +445,22 @@
   (mapv #(clamp % 0.0 255.0) rgb))
 
 (defn hex->rgba
-  "Convert hex color to RGBA vector with optional alpha.
-   JVM Ratio opacities are converted to doubles."
-  ([hex] (hex->rgba hex 1))
+  "Convert a 3-, 4-, 6- or 8-digit hex color to an RGBA vector with optional
+   alpha override. 4- and 8-digit hex strings extract their alpha channel as a
+   double from 0.0 to 1.0. JVM Ratio opacities are converted to doubles."
+  ([hex] (hex->rgba hex nil))
   ([hex alpha]
    {:pre [(valid-hex? hex)]}
-   (conj (hex->rgb hex) (inexact (or alpha 1)))))
+   (let [normalized (normalize-hex hex)
+         hex-val (subs normalized 1)
+         rgb [(parse-int (subs hex-val 0 2) 16)
+              (parse-int (subs hex-val 2 4) 16)
+              (parse-int (subs hex-val 4 6) 16)]
+         resolved-alpha (cond
+                          (some? alpha) (inexact alpha)
+                          (= 8 (count hex-val)) (/ (parse-int (subs hex-val 6 8) 16) 255.0)
+                          :else 1)]
+     (conj rgb resolved-alpha))))
 
 (defn rgba->hex
   "Convert RGBA vector to hex string (ignoring alpha)"
@@ -622,11 +767,11 @@
      (->Color r g b (double a)))))
 
 (defn color-from-hex
-  "Create a Color record from hex string"
+  "Create a Color record from a 3-, 4-, 6- or 8-digit hex string."
   [hex-str]
   {:pre [(valid-hex? hex-str)]}
-  (let [[r g b] (hex->rgb hex-str)]
-    (->color r g b)))
+  (let [[r g b a] (hex->rgba hex-str)]
+    (->color r g b a)))
 
 (defn color-from-rgb
   "Create a Color record from RGB vector"
@@ -656,6 +801,78 @@
   (let [rgb (hsv->rgb hsv-vec)]
     (color-from-rgb rgb)))
 
+(declare name->hex oklab->rgb oklch->oklab snap-channel)
+
+(def ^:private css-signed-number-pattern
+  "[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?")
+
+(def ^:private css-fn-components-re
+  (let [component (str "(" css-signed-number-pattern "(?:%|deg|°)?)")
+        separator "(?:\\s*,\\s*|\\s+)"
+        alpha-separator "(?:\\s*[,/]\\s*|\\s+)"]
+    (re-pattern (str "^" component separator component separator component
+                     "(?:" alpha-separator component ")?$"))))
+
+(def ^:private css-fn-component-re
+  (re-pattern (str "(" css-signed-number-pattern ")(%|deg|°)?")))
+
+(def ^:private css-plain-units #{nil "%"})
+(def ^:private css-angle-units #{nil "deg" "°"})
+
+(defn- parse-css-fn-components [body]
+  (when-let [[_ & parts] (re-matches css-fn-components-re (str/trim body))]
+    (let [parsed (for [part parts :when part]
+                   (let [[_ n unit] (re-matches css-fn-component-re part)]
+                     {:n (parse-double n) :unit unit}))]
+      (when (every? #(finite? (:n %)) parsed)
+        (vec parsed)))))
+
+(defn- css-fn-units-valid? [comps allowed-units]
+  (every? (fn [[{:keys [unit]} allowed]] (contains? allowed unit))
+          (map vector comps (conj allowed-units css-plain-units))))
+
+(defn- css-scaled [{:keys [n unit]} full]
+  (if (= "%" unit)
+    (/ (* n full) 100.0)
+    n))
+
+(defn- parse-css-functional-rgba
+  "Parse CSS hsl(), hsla(), oklab(), or oklch() string into a full-precision
+   [r g b a] vector, or nil if the string is not a valid functional color."
+  [css-str]
+  (when-let [[_ fn-name body] (re-matches #"^\s*([a-zA-Z]+)\s*\((.*)\)\s*$" css-str)]
+    (let [fn-lower (str/lower-case fn-name)]
+      (when (#{"hsl" "hsla" "oklab" "oklch"} fn-lower)
+        (when-let [comps (parse-css-fn-components body)]
+          (let [alpha-comp (nth comps 3 nil)
+                alpha (if alpha-comp (css-scaled alpha-comp 1.0) 1.0)]
+            (when (<= 0 alpha 1)
+              (case fn-lower
+                ("hsl" "hsla")
+                (when (css-fn-units-valid? comps [css-angle-units css-plain-units css-plain-units])
+                  (let [[h s l] comps
+                        hsl [(mod (:n h) 360) (:n s) (:n l)]]
+                    (when (valid-hsl? hsl)
+                      (conj (hsl->rgb-coords hsl) (double alpha)))))
+
+                "oklab"
+                (when (css-fn-units-valid? comps [css-plain-units css-plain-units css-plain-units])
+                  (let [[l a b] comps
+                        rgb (oklab->rgb [(css-scaled l 1.0)
+                                         (css-scaled a 0.4)
+                                         (css-scaled b 0.4)])]
+                    (when (every? finite? rgb)
+                      (conj (mapv snap-channel (clamp-rgb rgb)) (double alpha)))))
+
+                "oklch"
+                (when (css-fn-units-valid? comps [css-plain-units css-plain-units css-angle-units])
+                  (let [[l c h] comps
+                        chroma (css-scaled c 0.4)]
+                    (when-not (neg? chroma)
+                      (let [rgb (oklab->rgb (oklch->oklab [(css-scaled l 1.0) chroma (:n h)]))]
+                        (when (every? finite? rgb)
+                          (conj (mapv snap-channel (clamp-rgb rgb)) (double alpha)))))))))))))))
+
 ;; Helper function to normalize color inputs
 (defn- normalize-color-input
   "Convert various color inputs to Color record"
@@ -663,19 +880,27 @@
   (cond
     (color? color-input) color-input
     (string? color-input)
-    (if (valid-hex? color-input)
+    (cond
+      (valid-hex? color-input)
       (color-from-hex color-input)
+
+      (name->hex (str/trim color-input))
+      (color-from-hex (name->hex (str/trim color-input)))
+
+      :else
       (if-let [coords (parse-css-color-components color-input)]
         (if (= 4 (count coords))
           (->color (nth coords 0) (nth coords 1) (nth coords 2) (nth coords 3))
           (->color (nth coords 0) (nth coords 1) (nth coords 2)))
-        (cond
-          (valid-css-rgb? color-input)
-          (throw (ex-info "Invalid CSS RGB format" {:input color-input}))
-          (valid-css-rgba? color-input)
-          (throw (ex-info "Invalid CSS RGBA format" {:input color-input}))
-          :else
-          (throw (ex-info "Invalid color string format" {:input color-input})))))
+        (if-let [[r g b a] (parse-css-functional-rgba color-input)]
+          (->color (round-coord r) (round-coord g) (round-coord b) a)
+          (cond
+            (valid-css-rgb? color-input)
+            (throw (ex-info "Invalid CSS RGB format" {:input color-input}))
+            (valid-css-rgba? color-input)
+            (throw (ex-info "Invalid CSS RGBA format" {:input color-input}))
+            :else
+            (throw (ex-info "Invalid color string format" {:input color-input}))))))
     (vector? color-input) (if (= 4 (count color-input))
                             (color-from-rgba color-input)
                             (color-from-rgb color-input))
@@ -692,8 +917,10 @@
       (if (= 3 (count coords))
         (conj coords 1.0)
         coords)
-      (let [{:keys [r g b a]} (normalize-color-input input)]
-        [r g b a]))
+      (if-let [coords (parse-css-functional-rgba input)]
+        coords
+        (let [{:keys [r g b a]} (normalize-color-input input)]
+          [r g b a])))
 
     (valid-rgb? input) (conj input 1.0)
     (valid-rgba? input) input
@@ -1287,9 +1514,12 @@
            color-name-rgbs)))
 
 (defn name->hex
-  "Convert color name to hex"
+  "Convert CSS Color 4 color name (or \"transparent\") to hex, ignoring case."
   [color-name]
-  (get color-names (str/lower-case color-name)))
+  (when (string? color-name)
+    (let [k (str/lower-case color-name)]
+      (or (get color-names k)
+          (when (= k "transparent") "#00000000")))))
 
 (defn hex->name
   "Find closest color name for a hex color (approximate)"
