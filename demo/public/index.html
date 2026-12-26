@@ -96,7 +96,7 @@
           "CSS Color Converter"
         ],
         "url": "https://color-tools.jonramos.dev/",
-        "description": "Free interactive color converter and manipulation tools for designers and developers. Convert RGB to HEX, HEX to RGB, HSL to HEX, generate gradients, check WCAG contrast, blend colors, and create color harmonies.",
+        "description": "Free interactive color converter and manipulation tools for designers and developers. Convert RGB to HEX, HEX to RGB, HSL, HSV, OKLAB, and OKLCH, build accessible themes, generate gradients, check WCAG contrast, blend colors, and create color harmonies.",
         "applicationCategory": "DesignApplication",
         "operatingSystem": "Any",
         "browserRequirements": "Requires JavaScript",
@@ -121,8 +121,9 @@
         },
         "isAccessibleForFree": true,
         "featureList": [
-          "RGB to HEX, HEX to RGB, RGBA, HSL, and HSV color conversion",
+          "RGB to HEX, HEX to RGB, RGBA, HSL, HSV, OKLAB, and OKLCH color conversion",
           "Copyable CSS color values and CSS custom properties",
+          "Accessible Theme Generator with WCAG AA/AAA role tokens, 50-900 scales, and CSS variables",
           "Color blending modes (Multiply, Screen, Overlay)",
           "Tints, shades, and tones generation",
           "Multi-step gradient generation in RGB, HSL, HSV",
@@ -149,7 +150,7 @@
             "name": "How do I convert RGB to HEX?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Enter an RGB value such as rgb(52, 152, 219) in the color converter. The tool returns the equivalent HEX value, plus RGBA, HSL, and HSV formats."
+              "text": "Enter an RGB value such as rgb(52, 152, 219) in the color converter. The tool returns the equivalent HEX value, plus RGBA, HSL, HSV, OKLAB, and OKLCH formats."
             }
           },
           {
@@ -157,7 +158,7 @@
             "name": "How do I convert HEX to RGB?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Paste a HEX color such as #3498db into the converter. Color Tools returns rgb(52, 152, 219), plus matching RGBA, HSL, and HSV values."
+              "text": "Paste a HEX color such as #3498db into the converter. Color Tools returns rgb(52, 152, 219), plus matching RGBA, HSL, HSV, OKLAB, and OKLCH values."
             }
           },
           {
@@ -165,7 +166,7 @@
             "name": "Can I convert HEX to HSL?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Paste a HEX color such as #3498db and the converter shows the matching HSL, RGB, RGBA, and HSV values."
+              "text": "Yes. Paste a HEX color such as #3498db and the converter shows the matching HSL, RGB, RGBA, HSV, OKLAB, and OKLCH values."
             }
           },
           {
@@ -189,7 +190,7 @@
             "name": "What color tools are included?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Color Tools includes RGB, HEX, RGBA, HSL, and HSV conversion, WCAG contrast checking, gradient generation, palette generation, color harmonies, blending modes, tints, shades, tones, Delta E, and Kelvin color temperature conversion."
+              "text": "Color Tools includes RGB, HEX, RGBA, HSL, HSV, OKLAB, and OKLCH conversion, the Accessible Theme Generator, WCAG contrast checking, gradient generation, palette generation, color harmonies, blending modes, tints, shades, tones, Delta E, and Kelvin color temperature conversion."
             }
           }
         ]
@@ -485,18 +486,19 @@
     <article class="seo-reference container" id="color-conversion-reference">
       <section class="seo-reference__intro">
         <p class="seo-reference__eyebrow">CSS color conversion reference</p>
-        <h2>Convert RGB, HEX, RGBA, HSL, and HSV colors</h2>
+        <h2>Convert RGB, HEX, RGBA, HSL, HSV, OKLAB, and OKLCH colors</h2>
         <p>
           Color Tools is built for quick CSS color work: paste a value, copy
-          the equivalent formats, then keep moving into contrast checks,
-          gradients, harmonies, tints, shades, tones, and palettes. The
-          converter supports common designer and developer workflows including
-          RGB to HEX, HEX to RGB, HSL to HEX, HSV to RGB, and RGBA values with
-          alpha.
+          the equivalent formats, then keep moving into the Accessible Theme
+          Generator, contrast checks, gradients, harmonies, tints, shades,
+          tones, and palettes. The converter supports common designer and
+          developer workflows including RGB to HEX, HEX to RGB, HSL to HEX,
+          HSV to RGB, OKLAB, OKLCH, and RGBA values with alpha.
         </p>
         <p>
           Every demo capability is backed by the
-          <strong>color-tools</strong> Clojure library, including conversion,
+          <strong>color-tools</strong> Clojure library, including conversion
+          across sRGB, OKLAB, and OKLCH, accessible theme generation,
           contrast, palettes, gradients, harmonies, blending, Delta E, and
           Kelvin color temperature helpers. Read the
           <a
@@ -538,6 +540,14 @@
                 <td><code>#3498DB</code></td>
               </tr>
               <tr>
+                <td><code>oklab(65.31% -0.0618 -0.1197)</code></td>
+                <td><code>#3498DB</code></td>
+              </tr>
+              <tr>
+                <td><code>oklch(65.31% 0.1347 242.69)</code></td>
+                <td><code>#3498DB</code></td>
+              </tr>
+              <tr>
                 <td><code>rgba(52, 152, 219, 0.75)</code></td>
                 <td><code>#3498DB</code> plus alpha <code>0.75</code></td>
               </tr>
@@ -548,9 +558,10 @@
         <div class="seo-reference__panel">
           <h3>What the demo includes</h3>
           <ul class="feature-list">
-            <li>HEX, RGB, RGBA, HSL, and HSV conversion</li>
+            <li>HEX, RGB, RGBA, HSL, HSV, OKLAB, and OKLCH conversion</li>
+            <li>Accessible Theme Generator with WCAG-checked role tokens, 50-900 scales, and CSS variables</li>
             <li>WCAG AA and AAA foreground/background contrast checks</li>
-            <li>Palette generation for analogous, triadic, tetradic, and random schemes</li>
+            <li>Palette generation for analogous, monochromatic, triadic, tetradic, split-complementary, and random schemes</li>
             <li>Gradient interpolation in RGB, HSL, and HSV color spaces</li>
             <li>Alpha compositing, blend modes, Delta E, and Kelvin to RGB</li>
           </ul>
@@ -566,7 +577,7 @@
           <p>
             Enter an RGB value such as <code>rgb(52, 152, 219)</code> in the
             color converter. The tool returns the equivalent HEX value, plus
-            RGBA, HSL, and HSV formats.
+            RGBA, HSL, HSV, OKLAB, and OKLCH formats.
           </p>
         </details>
 
@@ -575,7 +586,7 @@
           <p>
             Paste a HEX color such as <code>#3498db</code> into the converter.
             Color Tools returns <code>rgb(52, 152, 219)</code>, plus matching
-            RGBA, HSL, and HSV values.
+            RGBA, HSL, HSV, OKLAB, and OKLCH values.
           </p>
         </details>
 
@@ -583,7 +594,8 @@
           <summary>Can I convert HEX to HSL?</summary>
           <p>
             Yes. Paste a HEX color such as <code>#3498db</code> and the
-            converter shows the matching HSL, RGB, RGBA, and HSV values.
+            converter shows the matching HSL, RGB, RGBA, HSV, OKLAB, and OKLCH
+            values.
           </p>
         </details>
 
@@ -607,8 +619,9 @@
         <details>
           <summary>What color tools are included?</summary>
           <p>
-            Color Tools includes RGB, HEX, RGBA, HSL, and HSV conversion, WCAG
-            contrast checking, gradient generation, palette generation, color
+            Color Tools includes RGB, HEX, RGBA, HSL, HSV, OKLAB, and OKLCH
+            conversion, the Accessible Theme Generator, WCAG contrast
+            checking, gradient generation, palette generation, color
             harmonies, blending modes, tints, shades, tones, Delta E, and
             Kelvin color temperature conversion.
           </p>
