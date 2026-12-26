@@ -4,7 +4,8 @@
    [jon.color-tools :as color]
    [reagent.core :as r]
    [reagent.dom.client :as rdomc]
-   [demo.sitetools :refer [start!]]))
+   [demo.sitetools :refer [start!]]
+   [demo.url-state :as url-state]))
 
 (def default-color "#3498db")
 (def default-converter-input "rgb(52, 152, 219)")
@@ -16,8 +17,12 @@
   "Stored choice first, then the OS preference, light by default (as on
   jonramos.dev)."
   []
-  (let [stored (js/localStorage.getItem "color-tools-theme")
-        os-dark? (.-matches (js/matchMedia "(prefers-color-scheme: dark)"))
+  (let [stored (try
+                 (js/localStorage.getItem "color-tools-theme")
+                 (catch :default _ nil))
+        os-dark? (try
+                   (.-matches (js/matchMedia "(prefers-color-scheme: dark)"))
+                   (catch :default _ false))
         preferred (or stored (if os-dark? "dark" "light"))]
     (reset! theme preferred)
     (.setAttribute js/document.documentElement "data-theme" preferred)))
@@ -25,7 +30,9 @@
 (defn toggle-theme! []
   (let [next-theme (if (= @theme "dark") "light" "dark")]
     (reset! theme next-theme)
-    (js/localStorage.setItem "color-tools-theme" next-theme)
+    (try
+      (js/localStorage.setItem "color-tools-theme" next-theme)
+      (catch :default _ nil))
     (.setAttribute js/document.documentElement "data-theme" next-theme)))
 
 (defn theme-toggle []
@@ -68,21 +75,23 @@
   (assoc palette :colors (build-palette palette)))
 
 ;; State
-(def state
-  (r/atom
-   {:format "hex"
-    :color-picker default-color
-    :converter {:input default-converter-input :format "auto"}
-    :blend {:base default-color :overlay "#ff0000"}
-    :tst {:base default-color}
-    :gradient {:start default-color :end "#0000ff" :steps 10 :space "rgb"}
-    :alpha {:base "#ffffff" :overlay default-color :alpha-base 100 :alpha-overlay 50}
-    :delta {:color1 "#ff0000" :color2 "#fe0101"}
-    :kelvin {:temp 6500}
-    :theme-generator {:base default-color :mode "light" :level "aa"}
-    :contrast {:bg default-color :fg "#ffffff"}
-    :harmony {:base default-color}
-    :palette (with-palette-colors {:base default-color :strategy "analogous" :count 6})}))
+(def default-state
+  {:format "hex"
+   :color-picker default-color
+   :converter {:input default-converter-input :format "auto"}
+   :blend {:base default-color :overlay "#ff0000"}
+   :tst {:base default-color}
+   :gradient {:start default-color :end "#0000ff" :steps 10 :space "rgb"}
+   :alpha {:base "#ffffff" :overlay default-color :alpha-base 100 :alpha-overlay 50}
+   :delta {:color1 "#ff0000" :color2 "#fe0101"}
+   :kelvin {:temp 6500}
+   :theme-generator {:base default-color :mode "light" :level "aa"}
+   :contrast {:bg default-color :fg "#ffffff"}
+   :harmony {:base default-color}
+   :palette (with-palette-colors {:base default-color :strategy "analogous" :count 6})})
+
+(def state (r/atom default-state))
+(defonce ^:private resetting? (atom false))
 
 (def format-cursor (r/cursor state [:format]))
 (def color-picker-cursor (r/cursor state [:color-picker]))
@@ -155,7 +164,11 @@
                    [:polyline {:points "21 16 21 21 16 21"}]
                    [:line {:x1 "15" :y1 "15" :x2 "21" :y2 "21"}]
                    [:line {:x1 "4" :y1 "4" :x2 "9" :y2 "9"}]]]
-   :zap [icon [:g [:polygon {:points "13 2 3 14 12 14 11 22 21 10 12 10 13 2"}]]]})
+   :zap [icon [:g [:polygon {:points "13 2 3 14 12 14 11 22 21 10 12 10 13 2"}]]]
+   :link [icon [:g [:path {:d "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"}]
+                [:path {:d "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"}]]]
+   :reset [icon [:g [:polyline {:points "1 4 1 10 7 10"}]
+                 [:path {:d "M3.51 15a9 9 0 1 0 2.13-9.36L1 10"}]]]})
 
 (defonce toast-timeout (atom nil))
 (defonce toast (r/atom nil))
@@ -165,18 +178,42 @@
   (reset! toast msg)
   (reset! toast-timeout (js/setTimeout #(reset! toast nil) 1800)))
 
-(defn copy-to-clipboard [text]
-  (-> (js/navigator.clipboard.writeText text)
-      (.then #(show-toast! (str "Copied " text)))
-      (.catch (fn [_]
-                ;; fallback for non-HTTPS
-                (let [el (js/document.createElement "textarea")]
-                  (set! (.-value el) text)
-                  (.appendChild js/document.body el)
-                  (.select el)
-                  (js/document.execCommand "copy")
-                  (.removeChild js/document.body el)
-                  (show-toast! (str "Copied " text)))))))
+(defn- fallback-copy! [text toast-msg]
+  (let [el (js/document.createElement "textarea")]
+    (set! (.-value el) text)
+    (.appendChild js/document.body el)
+    (.select el)
+    (js/document.execCommand "copy")
+    (.removeChild js/document.body el)
+    (show-toast! toast-msg)))
+
+(defn copy-to-clipboard
+  ([text]
+   (copy-to-clipboard text (str "Copied " text)))
+  ([text toast-msg]
+   (if (and js/navigator.clipboard (.-writeText js/navigator.clipboard))
+     (-> (.writeText js/navigator.clipboard text)
+         (.then #(show-toast! toast-msg))
+         (.catch (fn [_] (fallback-copy! text toast-msg))))
+     (fallback-copy! text toast-msg))))
+
+(defn- share-link-button [tool]
+  [:button.btn.btn-secondary.btn-share
+   {:type "button"
+    :on-click #(copy-to-clipboard
+                (url-state/build-share-url tool @state default-state)
+                "Share link copied!")}
+   (:link icons) "Share Link"])
+
+(defn reset-to-defaults! []
+  (reset! resetting? true)
+  (try
+    (url-state/clear-draft!)
+    (url-state/clear-url-query!)
+    (reset! state default-state)
+    (show-toast! "Reset all tools to defaults")
+    (finally
+      (reset! resetting? false))))
 
 (defn- swatch-button
   [attrs & children]
@@ -288,7 +325,9 @@
          [:code (format-oklab (color/rgb->oklab rgb))]]
         [:div.conversion-item
          [:strong "OKLCH"]
-         [:code (format-oklch (color/rgb->oklch rgb))]]]]]]))
+         [:code (format-oklch (color/rgb->oklch rgb))]]]]
+      [:div.tool-actions
+       [share-link-button :picker]]]]))
 
 (def converter-format-options
   [{:value "auto" :label "Auto"}
@@ -678,7 +717,9 @@
        (doall (map-indexed (fn [i c]
                              ^{:key i}
                              [:div.gradient-step {:style {:background c :color (color/get-contrast-text c)} :data-color c}])
-                           gradient))]]]))
+                           gradient))]
+      [:div.tool-actions
+       [share-link-button :gradient]]]]))
 
 (defn alpha-section []
   (let [{:keys [base overlay alpha-base alpha-overlay]} @alpha-cursor
@@ -922,8 +963,10 @@
               [:span.theme-scale__step (name k)]
               [:code.theme-scale__hex (.toUpperCase hex)]])))]]
       [:div.palette-export
+       [share-link-button :theme]
        [:button.btn.btn-primary
-        {:on-click #(copy-to-clipboard (css-vars-text tokens))}
+        {:type "button"
+         :on-click #(copy-to-clipboard (css-vars-text tokens))}
         (:clipboard icons) "Copy CSS Variables"]]]]))
 
 (defn contrast-section []
@@ -961,7 +1004,9 @@
          [:div "Normal Text"]
          [:div.wcag-item__result (if pass-aaa [:<> (:check icons) " Pass"] [:<> (:x icons) " Fail"])]]]
        [:div.contrast-preview {:style {:background bg :color fg}}
-        "Sample text with this color combination"]]]]))
+        "Sample text with this color combination"]]
+      [:div.tool-actions
+       [share-link-button :contrast]]]]))
 
 (defn harmony-section []
   (let [base (:base @harmony-cursor)
@@ -1062,8 +1107,10 @@
                         [:span.palette-swatch__hex upper-hex]]]))
                   colors))]
          [:div.palette-export
+          [share-link-button :palette]
           [:button.btn.btn-secondary
-           {:on-click #(copy-to-clipboard
+           {:type "button"
+            :on-click #(copy-to-clipboard
                         (str/join "\n" (map (fn [c] (.toUpperCase c)) colors)))}
            (:clipboard icons) "Copy All"]]])]]))
 
@@ -1088,28 +1135,40 @@
       ^{:key id}
       [:a {:href (str "#" id)}
        (get icons icon)
-       label]))])
+       label]))
+   [:button.section-nav__reset
+    {:type "button"
+     :on-click reset-to-defaults!
+     :title "Reset all tools to default values"}
+    (:reset icons)
+    "Reset to Defaults"]])
 
 (defn toast-component []
   (when-let [msg @toast]
     [:div.toast msg]))
 
 (defn app []
-  [:<>
-   [toast-component]
-   [section-nav]
-   [:div {:id "picker"}    [color-picker-section]]
-   [:div {:id "converter"} [converter-section]]
-   [:div {:id "blending"}  [blending-section]]
-   [:div {:id "tst"}       [tst-section]]
-   [:div {:id "gradient"}  [gradient-section]]
-   [:div {:id "alpha"}     [alpha-section]]
-   [:div {:id "delta"}     [delta-section]]
-   [:div {:id "kelvin"}    [kelvin-section]]
-   [:div {:id "theme"}     [theme-generator-section]]
-   [:div {:id "contrast"}  [contrast-section]]
-   [:div {:id "harmony"}   [harmony-section]]
-   [:div {:id "palette"}   [palette-section]]])
+  (r/create-class
+   {:component-did-mount
+    (fn [_]
+      (url-state/scroll-to-hash!))
+    :reagent-render
+    (fn []
+      [:<>
+       [toast-component]
+       [section-nav]
+       [:div {:id "picker"}    [color-picker-section]]
+       [:div {:id "converter"} [converter-section]]
+       [:div {:id "blending"}  [blending-section]]
+       [:div {:id "tst"}       [tst-section]]
+       [:div {:id "gradient"}  [gradient-section]]
+       [:div {:id "alpha"}     [alpha-section]]
+       [:div {:id "delta"}     [delta-section]]
+       [:div {:id "kelvin"}    [kelvin-section]]
+       [:div {:id "theme"}     [theme-generator-section]]
+       [:div {:id "contrast"}  [contrast-section]]
+       [:div {:id "harmony"}   [harmony-section]]
+       [:div {:id "palette"}   [palette-section]]])}))
 
 (defonce toggle-root
   (when-let [el (js/document.getElementById "theme-toggle-mount")]
@@ -1117,6 +1176,12 @@
 
 (defn init []
   (init-theme!)
+  (reset! state (url-state/load-initial-state default-state build-palette))
+  (add-watch state :url-state-sync
+             (fn [_ _ old-state new-state]
+               (when (and (not @resetting?) (not= old-state new-state))
+                 (url-state/save-draft! new-state)
+                 (url-state/schedule-url-sync! new-state default-state 150))))
   (when toggle-root
     (rdomc/render toggle-root [theme-toggle]))
   (start! {:body [#'app]
