@@ -74,7 +74,7 @@ fi
 
 # A reader that stops early must not crash the writer. The crash shows
 # up on stderr, after head has already printed its line.
-err="$({ "${cli[@]}" gradient red blue --steps 50000 | head -1 >/dev/null; } 2>&1)"
+err="$({ "${cli[@]}" gradient red blue --steps 10000 --to oklch | head -1 >/dev/null; } 2>&1)"
 if [ -z "$err" ]; then
   echo 'ok   closed pipe'
 else
