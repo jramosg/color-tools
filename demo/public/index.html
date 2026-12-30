@@ -6,11 +6,11 @@
 
     <!-- SEO Meta Tags -->
     <title>
-      Color Tools for Clojure &amp; ClojureScript | Palettes, Themes, WCAG
+      Color Tools for Clojure and ClojureScript | Palettes, Themes, WCAG
     </title>
     <meta
       name="description"
-      content="A cross-platform Clojure and ClojureScript color toolkit for palettes, accessible themes, gradients, color manipulation, conversion, and WCAG contrast."
+      content="A cross-platform Clojure and ClojureScript color toolkit for HEX, RGB, RGBA, HSL, HSV, Oklab, and OKLCh conversion, accessible themes, palettes, gradients, and WCAG contrast."
     />
     <meta name="author" content="Jon Ramos" />
     <meta name="application-name" content="Color Tools" />
@@ -27,11 +27,11 @@
     <meta property="og:url" content="https://color-tools.jonramos.dev/" />
     <meta
       property="og:title"
-      content="color-tools | Clojure &amp; ClojureScript Color Toolkit"
+      content="color-tools | Clojure and ClojureScript Color Toolkit"
     />
     <meta
       property="og:description"
-      content="Build palettes, accessible themes, gradients, harmonies, and color transformations with a cross-platform Clojure and ClojureScript library."
+      content="Convert HEX, RGB, RGBA, HSL, HSV, Oklab, and OKLCh colors, build accessible themes, and generate palettes, gradients, and harmonies."
     />
     <meta
       property="og:image"
@@ -51,11 +51,11 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="color-tools | Clojure &amp; ClojureScript Color Toolkit"
+      content="color-tools | Clojure and ClojureScript Color Toolkit"
     />
     <meta
       name="twitter:description"
-      content="Build palettes, accessible themes, gradients, harmonies, and color transformations with a cross-platform Clojure and ClojureScript library."
+      content="Convert HEX, RGB, RGBA, HSL, HSV, Oklab, and OKLCh colors, build accessible themes, and generate palettes, gradients, and harmonies."
     />
     <meta
       name="twitter:image"
@@ -87,168 +87,76 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "@id": "https://color-tools.jonramos.dev/#app",
-        "name": "Color Tools",
-        "alternateName": [
-          "RGB to HEX Converter",
-          "HEX to RGB Converter",
-          "CSS Color Converter"
-        ],
-        "url": "https://color-tools.jonramos.dev/",
-        "description": "Free interactive color converter and manipulation tools for designers and developers. Convert RGB to HEX, HEX to RGB, HSL to HEX, generate gradients, check WCAG contrast, blend colors, and create color harmonies.",
-        "applicationCategory": "DesignApplication",
-        "operatingSystem": "Any",
-        "browserRequirements": "Requires JavaScript",
-        "softwareVersion": "1.5.0",
-        "inLanguage": "en",
-        "image": "https://jonramos.dev/og/demo-color-tools.jpg",
-        "screenshot": "https://jonramos.dev/og/demo-color-tools.jpg",
-        "softwareHelp": {
-          "@type": "CreativeWork",
-          "name": "color-tools 1.5.0 documentation",
-          "url": "https://cljdoc.org/d/com.github.jramosg/color-tools/1.5.0/doc/readme"
-        },
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        },
-        "author": {
-          "@type": "Person",
-          "name": "Jon Ramos",
-          "url": "https://github.com/jramosg"
-        },
-        "isAccessibleForFree": true,
-        "featureList": [
-          "RGB to HEX, HEX to RGB, RGBA, HSL, and HSV color conversion",
-          "Copyable CSS color values and CSS custom properties",
-          "Color blending modes (Multiply, Screen, Overlay)",
-          "Tints, shades, and tones generation",
-          "Multi-step gradient generation in RGB, HSL, HSV",
-          "Alpha blending and compositing",
-          "Delta E perceptual color difference (CIE76)",
-          "Kelvin color temperature conversion",
-          "WCAG AA and AAA contrast ratio checking",
-          "Complementary, analogous, triadic, and tetradic color harmonies"
-        ],
-        "sameAs": [
-          "https://github.com/jramosg/color-tools",
-          "https://clojars.org/com.github.jramosg/color-tools",
-          "https://cljdoc.org/d/com.github.jramosg/color-tools/1.5.0/doc/readme"
-        ]
-      }
-    </script>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "mainEntity": [
+        "@graph": [
           {
-            "@type": "Question",
-            "name": "How do I convert RGB to HEX?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Enter an RGB value such as rgb(52, 152, 219) in the color converter. The tool returns the equivalent HEX value, plus RGBA, HSL, and HSV formats."
-            }
+            "@type": "WebApplication",
+            "@id": "https://color-tools.jonramos.dev/#app",
+            "name": "Color Tools",
+            "alternateName": [
+              "RGB to HEX Converter",
+              "HEX to RGB Converter",
+              "CSS Color Converter"
+            ],
+            "url": "https://color-tools.jonramos.dev/",
+            "description": "Free interactive color converter and manipulation tools for designers and developers. Convert HEX, RGB, RGBA, HSL, HSV, Oklab, and OKLCh values, generate accessible UI themes, create gradients, check WCAG contrast, blend colors, and build color harmonies.",
+            "applicationCategory": "DesignApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript",
+            "softwareVersion": "1.5.0",
+            "inLanguage": "en",
+            "image": "https://jonramos.dev/og/demo-color-tools.jpg",
+            "screenshot": "https://jonramos.dev/og/demo-color-tools.jpg",
+            "softwareHelp": {
+              "@type": "CreativeWork",
+              "name": "color-tools 1.5.0 documentation",
+              "url": "https://cljdoc.org/d/com.github.jramosg/color-tools/1.5.0/doc/readme"
+            },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "author": {
+              "@type": "Person",
+              "name": "Jon Ramos",
+              "url": "https://github.com/jramosg"
+            },
+            "isAccessibleForFree": true,
+            "featureList": [
+              "HEX, RGB, RGBA, HSL, HSV, Oklab, and OKLCh color conversion",
+              "Accessible theme generator for light and dark UI tokens with WCAG contrast pairs and 50 to 900 color scales",
+              "Copyable CSS color values and CSS custom properties",
+              "Multiply, Screen, and Overlay color blending modes",
+              "Tints, shades, and tones generation",
+              "Multi-step gradient generation in RGB, HSL, and HSV",
+              "Alpha blending and compositing",
+              "CIE76 Delta E perceptual color difference",
+              "Kelvin color temperature conversion",
+              "WCAG AA and AAA contrast ratio checking",
+              "Complementary, analogous, triadic, and tetradic color harmonies"
+            ],
+            "sameAs": [
+              "https://github.com/jramosg/color-tools",
+              "https://clojars.org/com.github.jramosg/color-tools",
+              "https://cljdoc.org/d/com.github.jramosg/color-tools/1.5.0/doc/readme"
+            ]
           },
           {
-            "@type": "Question",
-            "name": "How do I convert HEX to RGB?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Paste a HEX color such as #3498db into the converter. Color Tools returns rgb(52, 152, 219), plus matching RGBA, HSL, and HSV values."
+            "@type": "SoftwareSourceCode",
+            "name": "color-tools",
+            "codeRepository": "https://github.com/jramosg/color-tools",
+            "url": "https://cljdoc.org/d/com.github.jramosg/color-tools/1.5.0/doc/readme",
+            "programmingLanguage": ["Clojure", "ClojureScript"],
+            "runtimePlatform": [
+              "Clojure (JVM)",
+              "ClojureScript (browser and Node.js)",
+              "Babashka"
+            ],
+            "license": "https://www.eclipse.org/legal/epl-v10.html",
+            "author": {
+              "@type": "Person",
+              "name": "Jon Ramos"
             }
-          },
-          {
-            "@type": "Question",
-            "name": "Can I convert HEX to HSL?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. Paste a HEX color such as #3498db and the converter shows the matching HSL, RGB, RGBA, and HSV values."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Is this color converter free?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. Color Tools is free to use in the browser and is powered by an open-source Clojure and ClojureScript library."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Does the tool support alpha values?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. The converter accepts rgba() values with alpha from 0 to 1 and keeps the alpha channel in the RGBA output."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "What color tools are included?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Color Tools includes RGB, HEX, RGBA, HSL, and HSV conversion, WCAG contrast checking, gradient generation, palette generation, color harmonies, blending modes, tints, shades, tones, Delta E, and Kelvin color temperature conversion."
-            }
-          }
-        ]
-      }
-    </script>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "SoftwareSourceCode",
-        "name": "color-tools",
-        "codeRepository": "https://github.com/jramosg/color-tools",
-        "url": "https://cljdoc.org/d/com.github.jramosg/color-tools/1.5.0/doc/readme",
-        "programmingLanguage": ["Clojure", "ClojureScript"],
-        "runtimePlatform": "JVM",
-        "license": "https://www.eclipse.org/legal/epl-v10.html",
-        "author": {
-          "@type": "Person",
-          "name": "Jon Ramos"
-        }
-      }
-    </script>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebPage",
-        "@id": "https://color-tools.jonramos.dev/#webpage",
-        "url": "https://color-tools.jonramos.dev/",
-        "name": "RGB to HEX Converter | HEX, HSL, HSV Color Tools",
-        "description": "Free CSS color converter for RGB to HEX, HEX to RGB, HSL, HSV, RGBA, gradients, palettes, color harmonies, Kelvin colors, and WCAG contrast checks.",
-        "inLanguage": "en",
-        "dateModified": "2026-07-08",
-        "isPartOf": {
-          "@type": "WebSite",
-          "@id": "https://color-tools.jonramos.dev/#website",
-          "name": "Color Tools",
-          "url": "https://color-tools.jonramos.dev/"
-        },
-        "mainEntity": {
-          "@id": "https://color-tools.jonramos.dev/#app"
-        },
-        "about": [
-          "RGB to HEX conversion",
-          "HEX to RGB conversion",
-          "CSS color formats",
-          "WCAG contrast checking",
-          "Color palette generation"
-        ]
-      }
-    </script>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-          {
-            "@type": "ListItem",
-            "position": 1,
-            "name": "Color Tools Demo",
-            "item": "https://color-tools.jonramos.dev/"
           }
         ]
       }
@@ -289,9 +197,8 @@
             color-tools
           </h1>
           <p class="tagline">
-            Interactive color manipulation tools for designers and developers.
-            Powered by the open-source <strong>color-tools</strong> Clojure
-            library.
+            Interactive color tools for designers and developers, built with the
+            open-source color-tools Clojure and ClojureScript library.
           </p>
           <div class="header-links">
             <a
@@ -370,135 +277,42 @@
     </header>
 
     <main class="container" id="app">
-      <!-- Content for SEO crawlers and non-JS users -->
       <noscript>
-        <article>
-          <section class="section">
-            <h2>About Color Tools</h2>
-            <div class="card">
-              <p>
-                Color Tools is a free, interactive color manipulation
-                application for designers, developers, and anyone working with
-                digital colors. Create design systems, verify accessibility
-                compliance, and explore color theory - all in one place.
-              </p>
-              <p>
-                Every feature is powered by <strong>color-tools</strong>, an
-                open-source Clojure/ClojureScript library you can use in your
-                own projects.
-              </p>
-            </div>
-          </section>
-
-          <section class="section">
-            <h2>Features</h2>
-            <div class="card">
-              <h3>Color Picker & Converter</h3>
-              <p>
-                Convert between HEX, RGB, HSL, and HSV color formats instantly.
-                Copy values in your preferred format with one click.
-              </p>
-
-              <h3>RGB to HEX, HEX to RGB & CSS Color Converter</h3>
-              <p>
-                Paste common CSS color formats such as #3498db,
-                rgb(52, 152, 219), rgba(52, 152, 219, 0.75),
-                hsl(204, 70%, 53%), or hsv(204, 76%, 86%) and get copyable
-                HEX, RGB, RGBA, HSL, HSV, and CSS variable output.
-              </p>
-
-              <h3>Blending Modes</h3>
-              <p>
-                Preview Photoshop-style blending modes including Multiply,
-                Screen, and Overlay. Composite transparent colors with alpha
-                blending.
-              </p>
-
-              <h3>Tints, Shades & Tones</h3>
-              <p>
-                Generate color scales by mixing with white (tints), black
-                (shades), or gray (tones). Essential for building consistent
-                design systems.
-              </p>
-
-              <h3>Gradient Generator</h3>
-              <p>
-                Create smooth multi-step color gradients interpolated in RGB,
-                HSL, or HSV color spaces. Control the number of steps for
-                precise output.
-              </p>
-
-              <h3>WCAG Contrast Checker</h3>
-              <p>
-                Test foreground/background color pairs against WCAG 2.1
-                accessibility standards. Check compliance for AA and AAA levels,
-                normal and large text.
-              </p>
-
-              <h3>Color Harmonies</h3>
-              <p>
-                Generate complementary, analogous, triadic, and tetradic color
-                schemes rooted in color theory.
-              </p>
-
-              <h3>Color Temperature (Kelvin)</h3>
-              <p>
-                Convert color temperatures from 1000K to 15000K into RGB values.
-                Includes presets for candlelight, daylight, and overcast
-                conditions.
-              </p>
-
-              <h3>Perceptual Color Difference (Delta E)</h3>
-              <p>
-                Measure how different two colors appear to the human eye using
-                the CIE76 Delta E formula.
-              </p>
-            </div>
-          </section>
-
-          <section class="section">
-            <h2>Enable JavaScript</h2>
-            <div class="card">
-              <p>
-                This application requires JavaScript for interactive features.
-                Please enable JavaScript to use all tools.
-              </p>
-              <p>
-                Developers: visit the
-                <a href="https://github.com/jramosg/color-tools"
-                  >jramosg/color-tools repository</a
-                >
-                and the
-                <a
-                  href="https://cljdoc.org/d/com.github.jramosg/color-tools/1.5.0/doc/readme"
-                  >cljdoc documentation</a
-                >
-                to integrate the color-tools library into your
-                Clojure/ClojureScript projects.
-              </p>
-            </div>
-          </section>
-        </article>
+        <section class="section">
+          <h2>JavaScript required</h2>
+          <div class="card">
+            <p>
+              Enable JavaScript to use the interactive tools on this page. Color
+              Tools converts HEX, RGB, RGBA, HSL, HSV, Oklab, and OKLCh values,
+              generates accessible UI themes, checks WCAG contrast, and builds
+              gradients, palettes, harmonies, blend modes, tints, shades, tones,
+              CIE76 Delta E comparisons, and Kelvin color temperatures.
+            </p>
+            <p>
+              Read the
+              <a
+                href="https://cljdoc.org/d/com.github.jramosg/color-tools/1.5.0/doc/readme"
+                >cljdoc documentation</a
+              >
+              or browse the
+              <a href="https://github.com/jramosg/color-tools"
+                >jramosg/color-tools repository on GitHub</a
+              >.
+            </p>
+          </div>
+        </section>
       </noscript>
     </main>
 
     <article class="seo-reference container" id="color-conversion-reference">
       <section class="seo-reference__intro">
         <p class="seo-reference__eyebrow">CSS color conversion reference</p>
-        <h2>Convert RGB, HEX, RGBA, HSL, and HSV colors</h2>
+        <h2>Convert HEX, RGB, RGBA, HSL, HSV, Oklab, and OKLCh colors</h2>
         <p>
-          Color Tools is built for quick CSS color work: paste a value, copy
-          the equivalent formats, then keep moving into contrast checks,
-          gradients, harmonies, tints, shades, tones, and palettes. The
-          converter supports common designer and developer workflows including
-          RGB to HEX, HEX to RGB, HSL to HEX, HSV to RGB, and RGBA values with
-          alpha.
-        </p>
-        <p>
-          Every demo capability is backed by the
-          <strong>color-tools</strong> Clojure library, including conversion,
-          contrast, palettes, gradients, harmonies, blending, Delta E, and
-          Kelvin color temperature helpers. Read the
+          Paste a CSS color value into the converter to copy equivalent HEX,
+          RGB, RGBA, HSL, HSV, Oklab, and OKLCh formats or CSS custom
+          properties. The demo runs on the open-source color-tools library for
+          Clojure, ClojureScript, and Babashka. Read the
           <a
             href="https://cljdoc.org/d/com.github.jramosg/color-tools/1.5.0/doc/readme"
             >cljdoc documentation</a
@@ -538,8 +352,16 @@
                 <td><code>#3498DB</code></td>
               </tr>
               <tr>
+                <td><code>oklab(65.31% -0.0618 -0.1197)</code></td>
+                <td><code>#3498DB</code></td>
+              </tr>
+              <tr>
+                <td><code>oklch(65.31% 0.1347 242.69)</code></td>
+                <td><code>#3498DB</code></td>
+              </tr>
+              <tr>
                 <td><code>rgba(52, 152, 219, 0.75)</code></td>
-                <td><code>#3498DB</code> plus alpha <code>0.75</code></td>
+                <td><code>#3498DB</code> with alpha <code>0.75</code></td>
               </tr>
             </tbody>
           </table>
@@ -548,11 +370,12 @@
         <div class="seo-reference__panel">
           <h3>What the demo includes</h3>
           <ul class="feature-list">
-            <li>HEX, RGB, RGBA, HSL, and HSV conversion</li>
-            <li>WCAG AA and AAA foreground/background contrast checks</li>
+            <li>HEX, RGB, RGBA, HSL, HSV, Oklab, and OKLCh conversion</li>
+            <li>Accessible theme generator for light and dark UI tokens with WCAG contrast pairs and 50 to 900 color scales</li>
+            <li>WCAG AA and AAA foreground and background contrast checks</li>
             <li>Palette generation for analogous, triadic, tetradic, and random schemes</li>
             <li>Gradient interpolation in RGB, HSL, and HSV color spaces</li>
-            <li>Alpha compositing, blend modes, Delta E, and Kelvin to RGB</li>
+            <li>Alpha compositing, blend modes, tints, shades, tones, CIE76 Delta E, and Kelvin to RGB</li>
           </ul>
         </div>
       </section>
@@ -565,33 +388,25 @@
           <summary>How do I convert RGB to HEX?</summary>
           <p>
             Enter an RGB value such as <code>rgb(52, 152, 219)</code> in the
-            color converter. The tool returns the equivalent HEX value, plus
-            RGBA, HSL, and HSV formats.
+            color converter. The tool returns <code>#3498DB</code> along with
+            RGBA, HSL, HSV, Oklab, and OKLCh values.
           </p>
         </details>
 
         <details>
-          <summary>How do I convert HEX to RGB?</summary>
+          <summary>How do I convert HEX to RGB, HSL, Oklab, or OKLCh?</summary>
           <p>
             Paste a HEX color such as <code>#3498db</code> into the converter.
-            Color Tools returns <code>rgb(52, 152, 219)</code>, plus matching
-            RGBA, HSL, and HSV values.
-          </p>
-        </details>
-
-        <details>
-          <summary>Can I convert HEX to HSL?</summary>
-          <p>
-            Yes. Paste a HEX color such as <code>#3498db</code> and the
-            converter shows the matching HSL, RGB, RGBA, and HSV values.
+            Color Tools outputs RGB, RGBA, HSL, HSV, Oklab, OKLCh, and a CSS
+            custom property declaration.
           </p>
         </details>
 
         <details>
           <summary>Is this color converter free?</summary>
           <p>
-            Yes. Color Tools is free to use in the browser and is powered by
-            an open-source Clojure and ClojureScript library.
+            Yes. Color Tools is free to use in the browser and uses the
+            open-source color-tools library under the Eclipse Public License.
           </p>
         </details>
 
@@ -607,10 +422,10 @@
         <details>
           <summary>What color tools are included?</summary>
           <p>
-            Color Tools includes RGB, HEX, RGBA, HSL, and HSV conversion, WCAG
-            contrast checking, gradient generation, palette generation, color
-            harmonies, blending modes, tints, shades, tones, Delta E, and
-            Kelvin color temperature conversion.
+            Color Tools includes HEX, RGB, RGBA, HSL, HSV, Oklab, and OKLCh
+            conversion, an accessible theme generator, WCAG contrast checks,
+            gradients, palettes, harmonies, blend modes, tints, shades, tones,
+            CIE76 Delta E, and Kelvin color temperature conversion.
           </p>
         </details>
       </section>
@@ -619,7 +434,7 @@
     <footer class="footer" role="contentinfo">
       <div class="container">
         <p>
-          color-tools by <strong>Jon Ramos</strong> -
+          color-tools by <strong>Jon Ramos</strong> &middot;
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="14"
@@ -636,7 +451,7 @@
               d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
             />
           </svg>
-          for designers, developers & the Clojure community
+          for designers, developers, and the Clojure community
         </p>
         <nav aria-label="Footer navigation">
           <p>
@@ -668,7 +483,7 @@
               href="https://buymeacoffee.com/jramosg"
               target="_blank"
               rel="noopener noreferrer"
-              >☕ Support</a
+              >Support</a
             >
           </p>
         </nav>
@@ -683,10 +498,29 @@
       rel="noopener noreferrer"
       aria-label="Buy me a coffee"
     >
-      <span class="bmc-float__icon">☕</span>
+      <span class="bmc-float__icon" aria-hidden="true">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          style="display: block"
+        >
+          <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+          <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+          <line x1="6" y1="2" x2="6" y2="4" />
+          <line x1="10" y1="2" x2="10" y2="4" />
+          <line x1="14" y1="2" x2="14" y2="4" />
+        </svg>
+      </span>
       <span class="bmc-float__label">Support</span>
     </a>
 
-    <script src="js/main.js?v=dd019c7b-c9c7-4ab6-87b3-577ebd6723ee"></script>
+    <script src="js/main.js"></script>
   </body>
 </html>
