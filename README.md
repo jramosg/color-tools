@@ -6,7 +6,7 @@ colors, generate palettes, check contrast, and build accessible theme tokens.
 [![Clojars Project](https://img.shields.io/clojars/v/com.github.jramosg/color-tools.svg)](https://clojars.org/com.github.jramosg/color-tools)
 [![cljdoc badge](https://cljdoc.org/badge/com.github.jramosg/color-tools)](https://cljdoc.org/d/com.github.jramosg/color-tools)
 
-## [Live Demo](https://color-tools.jonramos.dev/)
+## [Live demo](https://color-tools.jonramos.dev/)
 
 Try the color picker, format converter, gradient generator, WCAG contrast
 checker, and color harmonies.
@@ -27,7 +27,7 @@ For coding assistants, see the [guide to using the library](doc/coding-agents.md
 Run the same API on Clojure (JVM), ClojureScript (browser or Node.js),
 or Babashka.
 
-## Run the Demo
+## Run the demo
 
 You need Node.js, npm and Java. From the repository root, start the
 server with live reloading:
@@ -70,7 +70,7 @@ Or for Leiningen, add to your `project.clj`:
 [com.github.jramosg/color-tools "1.5.0"]
 ```
 
-## Quick Start
+## Quick start
 
 ```clojure
 (require '[jon.color-tools :as color])
@@ -125,7 +125,7 @@ Or for Leiningen, add to your `project.clj`:
 ;=> {"--ct-primary" "#3498db", "--ct-on-primary" "#000000", ...}
 ```
 
-## Command Line
+## Command line
 
 Use `color-tools` on Node.js, Babashka or the JVM to convert colors, generate
 palettes and themes, or check contrast from shell scripts and CI.
@@ -141,9 +141,9 @@ color-tools theme '#3498db' --mode dark --format css > theme.css
 Choose terminal text, JSON or EDN output, and pass `-` to read colors from
 stdin. See the [CLI guide](doc/cli.md) for installation and command examples.
 
-## Usage Examples
+## Usage examples
 
-### Working with the Color Record Type
+### Working with the color record type
 
 Use `Color` records for named channel fields (`:r`, `:g`, `:b`, `:a`) and
 constructor validation:
@@ -188,7 +188,7 @@ constructor validation:
 (str (color/color 255 0 0 0.5)) ;=> "rgba(255,0,0,0.5)"
 ```
 
-### CSS Color String Support
+### CSS color string support
 
 The parser accepts common CSS color string formats:
 
@@ -224,7 +224,7 @@ The parser accepts common CSS color string formats:
 ;=> "#00ffff"
 ```
 
-### Universal Format Conversions
+### Universal format conversions
 
 ```clojure
 ;; Universal conversion functions accept any supported color input
@@ -270,7 +270,7 @@ The parser accepts common CSS color string formats:
 ;=> "#ff5533"
 ```
 
-### Color Manipulation
+### Color manipulation
 
 ```clojure
 ;; Works with Color records, hex strings, or RGB vectors
@@ -290,7 +290,7 @@ The parser accepts common CSS color string formats:
 (color/invert "#ff0000")               ;=> "#00ffff"
 ```
 
-### Palette Generation
+### Palette generation
 
 ```clojure
 ;; Complementary colors
@@ -317,7 +317,7 @@ The parser accepts common CSS color string formats:
 ;=> ["#cc2ecb" "#cc2e47"]
 ```
 
-### Accessibility and Contrast
+### Accessibility and contrast
 
 ```clojure
 ;; Check WCAG compliance
@@ -349,7 +349,7 @@ The parser accepts common CSS color string formats:
 ;=> "#ffffff"  ; 3.15:1, enough for large text such as headings
 ```
 
-### Accessible Theme Generation
+### Accessible theme generation
 
 ```clojure
 ;; Create WCAG-aware UI tokens from one brand color
@@ -371,7 +371,7 @@ The parser accepts common CSS color string formats:
 ;    ...}
 ```
 
-### Color Analysis
+### Color analysis
 
 ```clojure
 ;; Analyze color properties
@@ -404,7 +404,7 @@ The parser accepts common CSS color string formats:
 ;=> true
 ```
 
-### Working with Color Names
+### Working with color names
 
 ```clojure
 ;; Convert color names to hex
@@ -429,7 +429,7 @@ The parser accepts common CSS color string formats:
 ;=> "red"
 ```
 
-### Color Mixing
+### Color mixing
 
 ```clojure
 ;; Mix two colors
@@ -440,7 +440,7 @@ The parser accepts common CSS color string formats:
 ;=> "#bf0040"
 ```
 
-### Color Blending and Transparency
+### Color blending and transparency
 
 ```clojure
 ;; Blending modes for design work
@@ -478,7 +478,7 @@ The parser accepts common CSS color string formats:
 ;=> "rgba(255,0,0,0.5)"
 ```
 
-### Color Interpolation and Gradients
+### Color interpolation and gradients
 
 ```clojure
 ;; Interpolate between colors
@@ -498,7 +498,7 @@ The parser accepts common CSS color string formats:
 ;=> ["#ff0000" "#ff8000" "#ffff00"]
 ```
 
-### Perceptual Color Difference
+### Perceptual color difference
 
 ```clojure
 ;; Use perceptual distance instead of RGB distance
@@ -520,7 +520,7 @@ The parser accepts common CSS color string formats:
 ;=> [53.24 80.09 67.2]
 ```
 
-### Oklab Conversion
+### Oklab conversion
 
 Use `rgb->oklab` with sRGB channels from `0` to `255`. You get `[l a b]`
 coordinates with lightness on a 0 to 1 scale. Use `->rgb` first for hex
@@ -553,7 +553,7 @@ precision; use `round-coords` to format coordinates for display.
 outside sRGB. See the [API reference](doc/api-reference.md#rgb-oklab)
 for axis definitions, gamut handling, and input requirements.
 
-### Color Temperature (Kelvin)
+### Color temperature (Kelvin)
 
 ```clojure
 ;; Convert temperature to color (1000K - 40000K)
@@ -574,17 +574,17 @@ for axis definitions, gamut handling, and input requirements.
 ;=> 1806  ; Close to the original 1800K
 ```
 
-## API Documentation
+## API documentation
 
 Key namespaces:
 
-- `jon.color-tools` - Main API with all color manipulation functions
-- `jon.color-tools.cli` - The command-line interface; see the
-  [CLI guide](doc/cli.md)
+- `jon.color-tools`: main API with all color manipulation functions.
+- `jon.color-tools.cli`: the command-line interface; see the
+  [CLI guide](doc/cli.md).
 
 ## Development
 
-### Running Tests
+### Running tests
 
 The shared `.cljc` tests run on Clojure, ClojureScript and Babashka:
 
@@ -621,7 +621,7 @@ mathematical results. Keep generated parity files out of commits.
 Run the CLI from the checkout with `bin/color-tools` or `clojure -M:cli`.
 Compile the Node.js entry point with `clojure -M:npm`.
 
-### Code Quality
+### Code quality
 
 #### Formatting
 
@@ -702,11 +702,11 @@ npx --yes @jramosg/color-tools help
 See the [npm publishing documentation](https://docs.npmjs.com/cli/v11/commands/npm-publish/)
 for authentication and publishing options.
 
-## Supported Platforms
+## Supported platforms
 
-- **Clojure (JVM)**: Supports the full API
-- **ClojureScript**: Supports the full API in browsers and Node.js
-- **Babashka**: Supports the full API; `bb test` runs the shared suite in CI
+- **Clojure (JVM).** Supports the full API.
+- **ClojureScript.** Supports the full API in browsers and Node.js.
+- **Babashka.** Supports the full API; `bb test` runs the shared suite in CI.
 
 ## Contributing
 
@@ -717,9 +717,9 @@ Open issues, feature requests, or pull requests on
 
 The API draws on these projects:
 
-- [Sass color functions](https://sass-lang.com/documentation/modules/color) - Color manipulation and modern color spaces
-- [Chroma.js](https://gka.github.io/chroma.js/) for JavaScript - Color scales, interpolation, and Delta E calculations
-- [colorsys](https://github.com/vaab/colour) for Python - Color space conversions and color picking algorithms
+- [Sass color functions](https://sass-lang.com/documentation/modules/color) for color manipulation and modern color spaces.
+- [Chroma.js](https://gka.github.io/chroma.js/) for JavaScript color scales, interpolation, and Delta E calculations.
+- [colorsys](https://github.com/vaab/colour) for Python color space conversions and color picking algorithms.
 
 ## Roadmap
 
@@ -738,12 +738,12 @@ Distributed under the Eclipse Public License version 1.0.
 
 The Eclipse Public License is available at http://www.eclipse.org/legal/epl-v10.html
 
-## CI / Deployment
+## CI / deployment
 
 GitHub Actions runs checks on each branch. To deploy to Clojars, use a
 `[deploy]` commit on `master` or run the deployment workflow from GitHub.
 
-### Automatic Deployment
+### Automatic deployment
 
 Deployments run from the `master` branch after the Checks workflow completes
 and the commit message contains `[deploy]`.
@@ -755,7 +755,7 @@ git commit -m "Release version 1.1.0 [deploy]"
 git push origin master
 ```
 
-### Manual Deployment
+### Manual deployment
 
 To deploy from GitHub, open the "Deploy to Clojars" workflow and click
 "Run workflow".

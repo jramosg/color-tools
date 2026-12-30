@@ -1,4 +1,4 @@
-# color-tools Demo (ClojureScript)
+# color-tools demo (ClojureScript)
 
 Try color conversions, palettes and contrast checks in a Reagent UI. The
 demo calls `jon.color-tools` in the browser.
@@ -27,7 +27,7 @@ npx shadow-cljs watch app
 
 Open `http://localhost:8080` after compilation.
 
-## Building for Production
+## Building for production
 
 Build the minified application in `public/`:
 
@@ -35,7 +35,7 @@ Build the minified application in `public/`:
 npx shadow-cljs release app
 ```
 
-## Project Structure
+## Project structure
 
 - `src/demo/core.cljs`: Main application logic using Reagent and `jon.color-tools`
 - `public/index.html`: Entry point HTML
@@ -43,14 +43,14 @@ npx shadow-cljs release app
 - `deps.edn`: Clojure dependencies (includes local `color-tools` reference)
 - `shadow-cljs.edn`: Build configuration
 
-## Features Demonstrated
+## Features demonstrated
 
-- **Color Conversions**: Real-time HEX/RGB/HSL/HSV conversion
-- **Blending Modes**: Multiply, Screen, Overlay
-- **Tints/Shades/Tones**: Generation of color variations
-- **Gradients**: Interpolation in different color spaces
-- **Alpha Blending**: Porter-Duff compositing
-- **Delta E**: Perceptual color difference
-- **Kelvin**: Color temperature visualization
-- **Accessibility**: Contrast ratio checking
-- **Harmony**: Color harmony generation
+- Convert between HEX, RGB, HSL, and HSV in real time.
+- Preview Multiply, Screen, and Overlay blending modes.
+- Generate tints, shades, and tones from a base color.
+- Interpolate gradients across RGB, HSL, and HSV color spaces.
+- Composite transparent colors with Porter-Duff alpha blending.
+- Calculate perceptual color difference with CIE76 Delta E.
+- Convert Kelvin color temperatures to RGB colors.
+- Check WCAG contrast ratios for foreground and background pairs.
+- Generate complementary, analogous, triadic, and tetradic harmonies.

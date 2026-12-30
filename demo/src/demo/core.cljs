@@ -246,7 +246,7 @@
                          {:decimal-places 2})
         text-color (color/get-contrast-text hex)]
     [:section.section
-     [:h2 (:target icons) "Color Picker & Conversions"]
+     [:h2 (:target icons) "Color picker & conversions"]
      [:div.card
       [:div.color-picker-grid
        [:div
@@ -519,7 +519,7 @@
         [r g b] rgb
         [h s l] hsl]
     [:section.section.converter-section
-     [:h2 (:repeat icons) "Color Format Converter"]
+     [:h2 (:repeat icons) "Color format converter"]
      [:div.card.converter-card
       [:div.converter-layout
        [:div.converter-panel.converter-panel--input
@@ -593,7 +593,7 @@
         screen (color/blend-screen base overlay)
         overlay-blend (color/blend-overlay base overlay)]
     [:section.section
-     [:h2 (:layers icons) "Blending Modes"]
+     [:h2 (:layers icons) "Blending modes"]
      [:div.card
       [:div.blend-controls
        [labeled-field {:id "blend-base-color" :label "Base Color:"}
@@ -623,16 +623,16 @@
         shades (map #(color/shade base %) factors)
         tones (map #(color/tone base %) factors)]
     [:section.section
-     [:h2 (:grid icons) "Tints, Shades & Tones"]
+     [:h2 (:grid icons) "Tints, shades & tones"]
      [:div.card
       [labeled-field {:id "tst-base-color" :label "Base Color:"}
        [:input {:type "color" :value base
                 :on-change #(swap! state assoc-in [:tst :base] (-> % .-target .-value))}]]
       [:div.tst-grid
        (doall
-        (for [[title label colors] [["Tints (Lighter)" "tint" tints]
-                                    ["Shades (Darker)" "shade" shades]
-                                    ["Tones (Less Saturated)" "tone" tones]]]
+        (for [[title label colors] [["Tints (lighter)" "tint" tints]
+                                    ["Shades (darker)" "shade" shades]
+                                    ["Tones (less saturated)" "tone" tones]]]
           ^{:key title}
           [:div.tst-section
            [:h4 title]
@@ -654,7 +654,7 @@
   (let [{:keys [start end steps space]} @gradient-cursor
         gradient (color/gradient [start end] steps (keyword space))]
     [:section.section
-     [:h2 (:activity icons) "Interpolation & Gradients"]
+     [:h2 (:activity icons) "Interpolation & gradients"]
      [:div.card
       [:div.gradient-controls
        [labeled-field {:id "gradient-start-color" :label "Start Color:"}
@@ -689,7 +689,7 @@
         res-hex (color/->hex result)
         res-alpha (or a 1.0)]
     [:section.section
-     [:h2 (:droplet icons) "Alpha Blending & Compositing"]
+     [:h2 (:droplet icons) "Alpha blending & compositing"]
      [:div.card
       [:div.alpha-controls
        [labeled-field {:id "alpha-base-color" :label "Base Color:"}
@@ -710,12 +710,12 @@
         [:span (.toFixed a-overlay 2)]]]
       [:div.alpha-result
        [:div.alpha-preview
-        [:h4 "Base Color"]
+        [:h4 "Base color"]
         [:div.alpha-swatch
          [:div.alpha-swatch-inner {:style {:background base :opacity a-base}}]]
         [copyable-color base]]
        [:div.alpha-preview
-        [:h4 "Overlay Color"]
+        [:h4 "Overlay color"]
         [:div.alpha-swatch
          [:div.alpha-swatch-inner {:style {:background overlay :opacity a-overlay}}]]
         [copyable-color overlay]]
@@ -734,7 +734,7 @@
                              (< de 10) ["Perceptible at a glance" "fair"]
                              :else ["Colors are significantly different" "poor"])]
     [:section.section
-     [:h2 (:eye icons) "Perceptual Color Difference (Delta E)"]
+     [:h2 (:eye icons) "Perceptual color difference (Delta E)"]
      [:div.card
       [:div.delta-controls
        [labeled-field {:id "delta-color-1" :label "Color 1:"}
@@ -774,7 +774,7 @@
                       (< temp 7000) "Overcast Sky"
                       :else "Clear Blue Sky")]
     [:section.section
-     [:h2 (:thermometer icons) "Color Temperature (Kelvin)"]
+     [:h2 (:thermometer icons) "Color temperature (Kelvin)"]
      [:div.card
       [labeled-field {:id "kelvin-temperature" :label "Temperature (K):"}
        [:input {:type "range" :min 1000 :max 15000 :step 100 :value temp
@@ -846,7 +846,7 @@
         accent-style {:background (:accent tokens)
                       :color (:on-accent tokens)}]
     [:section.section
-     [:h2 (:box icons) "Accessible Theme Generator"]
+     [:h2 (:box icons) "Accessible theme generator"]
      [:div.card
       [:div.theme-controls
        [labeled-field {:id "theme-brand-color" :label "Brand Color:"}
@@ -873,7 +873,7 @@
        [:div.theme-preview__panel {:style {:background (:surface tokens)
                                            :color (:on-surface tokens)}}
         [:div.theme-preview__eyebrow "Generated tokens"]
-        [:h3 "Production UI theme from one color"]
+        [:h3 "UI theme tokens from one brand color"]
         [:p
          "Primary, secondary, accent, surfaces, text, borders, focus, "
          "and scale tokens are calculated together."]
@@ -884,7 +884,7 @@
       [:div.token-grid
        [:div.token-card
         [:div.token-card__header
-         [:h4 "Role Tokens"]
+         [:h4 "Role tokens"]
          [:span "Click to copy"]]
         [:div.token-list
          (doall
@@ -898,7 +898,7 @@
             [token-chip tokens label k]))]]
        [:div.token-card
         [:div.token-card__header
-         [:h4 "Contrast Pairs"]
+         [:h4 "Contrast pairs"]
          [:span (str/upper-case level)]]
         [contrast-row tokens :background :on-background "Background"]
         [contrast-row tokens :surface :on-surface "Surface"]
@@ -907,7 +907,7 @@
         [contrast-row tokens :accent :on-accent "Accent"]]]
       [:div.token-card.token-card--scale
        [:div.token-card__header
-        [:h4 "Color Scale"]
+        [:h4 "Color scale"]
         [:span "50-900"]]
        [:div.theme-scale
         (doall
@@ -933,7 +933,7 @@
         pass-aa-large (color/accessible? bg fg :aa-large)
         pass-aaa (color/accessible? bg fg :aaa)]
     [:section.section
-     [:h2 (:contrast icons) "Accessibility & Contrast"]
+     [:h2 (:contrast icons) "Accessibility & contrast"]
      [:div.card
       [:div.contrast-controls
        [labeled-field {:id "contrast-background" :label "Background:"}
@@ -970,7 +970,7 @@
         triad (color/triadic base)
         tetrad (color/tetradic base)]
     [:section.section
-     [:h2 (:aperture icons) "Color Harmony"]
+     [:h2 (:aperture icons) "Color harmony"]
      [:div.card
       [labeled-field {:id "harmony-base-color" :label "Base Color:"}
        [:input {:type "color" :value base
@@ -990,7 +990,7 @@
         [:div.harmony-swatches
          (doall (map-indexed (fn [i c] ^{:key i} [copyable-color c]) triad))]]
        [:div.harmony-section
-        [:h4 "Tetradic (Square)"]
+        [:h4 "Tetradic (square)"]
         [:div.harmony-swatches
          (doall (map-indexed (fn [i c] ^{:key i} [copyable-color c]) tetrad))]]]]]))
 
@@ -1012,7 +1012,7 @@
 (defn palette-section []
   (let [{:keys [base strategy count colors]} @palette-cursor]
     [:section.section
-     [:h2 (:palette icons) "Palette Generator"]
+     [:h2 (:palette icons) "Palette generator"]
      [:div.card
       [:div.palette-controls
        [labeled-field {:id "palette-base-color" :label "Base Color:"}
