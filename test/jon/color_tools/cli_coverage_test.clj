@@ -10,7 +10,8 @@
    [jon.color-tools.cli.commands :as commands]))
 
 (def ^:private public-api
-  (set (keys (ns-publics 'jon.color-tools))))
+  (set (keep (fn [[sym v]] (when-not (:no-doc (meta v)) sym))
+             (ns-publics 'jon.color-tools))))
 
 (def ^:private covered
   (into (set (keys commands/helpers)) (mapcat :api) commands/commands))

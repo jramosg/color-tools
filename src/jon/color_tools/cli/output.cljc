@@ -39,26 +39,7 @@
   [f m]
   (apply array-map (mapcat f m)))
 
-;; =============================================================================
 ;; Numbers
-;; =============================================================================
-
-#?(:cljs
-   (defn- expand-exponent
-     "Rewrite JavaScript's exponent notation, such as 1e-7, in plain digits."
-     [s]
-     (if-let [[_ sign whole frac exponent]
-              (re-matches #"(-?)(\d+)\.?(\d*)e([+-]\d+)" s)]
-       (let [digits (str whole frac)
-             point (+ (count whole) (parse-long exponent))
-             zeros #(apply str (repeat % "0"))]
-         (str sign
-              (cond
-                (<= point 0) (str "0." (zeros (- point)) digits)
-                (>= point (count digits)) (str digits
-                                               (zeros (- point (count digits))))
-                :else (str (subs digits 0 point) "." (subs digits point)))))
-       s)))
 
 (defn format-number
   "Print a number without an exponent or a trailing .0, the same way on
@@ -67,10 +48,7 @@
   (cond
     (or (NaN? x) (infinite? x)) (str x)
     #?@(:clj [(integer? x) (str x)])
-    :else #?(:clj (-> (BigDecimal/valueOf (double x))
-                      .stripTrailingZeros
-                      .toPlainString)
-             :cljs (expand-exponent (str x)))))
+    :else (ct/plain-decimal x)))
 
 (defn- rounding-options
   [{:keys [precision significant]} default-places]
@@ -90,9 +68,7 @@
         (first (ct/round-coords [x] options))
         x))))
 
-;; =============================================================================
 ;; Colors
-;; =============================================================================
 
 (defn- css-function [fn-name separator parts]
   (str fn-name "(" (str/join separator parts) ")"))
@@ -175,9 +151,7 @@
                  :else x))]
     (walk tree)))
 
-;; =============================================================================
 ;; Text
-;; =============================================================================
 
 (def ^:private ansi-cube-levels [0 95 135 175 215 255])
 
@@ -279,9 +253,7 @@
   [tree ansi]
   (str/join (map #(str % "\n") (text-lines tree ansi ""))))
 
-;; =============================================================================
 ;; JSON and EDN
-;; =============================================================================
 
 (defn- plain
   "Strip Cells down to their values. `key-fn` and `keyword-fn` convert map
@@ -297,7 +269,7 @@
                  :else x))]
     (walk tree)))
 
-(defn- json-string [s]
+(defn- quoted-string [s escape-code?]
   (let [escape (fn [c]
                  (case c
                    \" "\\\""
@@ -305,13 +277,14 @@
                    \newline "\\n"
                    \return "\\r"
                    \tab "\\t"
-                   (let [code #?(:clj (int c) :cljs (.charCodeAt c 0))]
-                     (if (< code 32)
-                       (let [hex #?(:clj (Integer/toHexString code)
-                                    :cljs (.toString code 16))]
-                         (str "\\u" (subs "0000" (count hex)) hex))
+                   (let [code (char-code c)]
+                     (if (escape-code? code)
+                       (unicode-escape code)
                        c))))]
     (str "\"" (apply str (map escape s)) "\"")))
+
+(defn- json-string [s]
+  (quoted-string s #(< % 0x20)))
 
 (defn- json-lines
   "Pretty-print JSON. Objects and arrays of objects span lines; arrays of
@@ -353,18 +326,7 @@
   (apply str (repeat n " ")))
 
 (defn- edn-string [s]
-  (let [escape (fn [c]
-                 (case c
-                   \" "\\\""
-                   \\ "\\\\"
-                   \newline "\\n"
-                   \return "\\r"
-                   \tab "\\t"
-                   (let [code (char-code c)]
-                     (if (control-code? code)
-                       (unicode-escape code)
-                       c))))]
-    (str "\"" (apply str (map escape s)) "\"")))
+  (quoted-string s control-code?))
 
 (defn- edn-scalar [x]
   (if (string? x)
@@ -401,9 +363,7 @@
 (defn edn [tree]
   (str (edn-lines (plain tree identity identity) 0) "\n"))
 
-;; =============================================================================
 ;; CSS
-;; =============================================================================
 
 (defn- indent [text]
   (str/join (map #(str "  " % "\n") (str/split-lines text))))

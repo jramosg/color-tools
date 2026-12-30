@@ -20,9 +20,7 @@
 (def exit-check-failed 1)
 (def exit-usage 2)
 
-;; =============================================================================
 ;; Options
-;; =============================================================================
 
 (def ^:private input-formats
   [:hex :name :rgb :rgba :hsl :hsv :oklab :oklch :kelvin])
@@ -122,9 +120,7 @@
                        [flag spec])))
         option-specs))
 
-;; =============================================================================
 ;; Suggestions
-;; =============================================================================
 
 (defn- edit-distance [a b]
   (let [step (fn [previous ca]
@@ -145,9 +141,7 @@
     (when (and closest (<= distance 2))
       (str "Did you mean " closest "?"))))
 
-;; =============================================================================
 ;; Commands and help
-;; =============================================================================
 
 (def ^:private command-by-name
   (into {} (mapcat (fn [command]
@@ -275,9 +269,7 @@
   (or (command-by-name word)
       (throw (unknown-command word))))
 
-;; =============================================================================
 ;; Argument parsing
-;; =============================================================================
 
 (defn- option-token?
   "True for -x and --name. A lone - means stdin and -30 is a number."
@@ -372,9 +364,7 @@
               (str "--to " (name (:to opts)) " is not a CSS color;"
                    " use hex, hex8, rgb, rgba, hsl, oklab or oklch"))))))
 
-;; =============================================================================
 ;; Binding arguments
-;; =============================================================================
 
 (defn- prepare-options
   "Validate command configuration once, before expanding stdin."
@@ -548,9 +538,7 @@
 
     :else [result true]))
 
-;; =============================================================================
 ;; Output
-;; =============================================================================
 
 (defn- output-format [opts]
   (cond
@@ -602,9 +590,7 @@
                (out/css resolved selector)))
       (out/text resolved (ansi-mode opts process)))))
 
-;; =============================================================================
 ;; Entry point
-;; =============================================================================
 
 (defn- run-command! [command args opts process]
   (let [opts (prepare-options command args opts)
