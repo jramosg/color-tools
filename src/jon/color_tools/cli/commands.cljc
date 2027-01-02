@@ -32,9 +32,7 @@
    [:accessibility "Accessibility and themes"]
    [:compare "Analyze and compare"]])
 
-;; =============================================================================
 ;; Arguments
-;; =============================================================================
 
 (defn- warn-clipped! [{:keys [input color in-gamut?]}]
   (when (false? in-gamut?)
@@ -61,9 +59,7 @@
   [param min-count]
   (assoc param :rest? true :min min-count))
 
-;; =============================================================================
 ;; Inspect and convert
-;; =============================================================================
 
 (defn- hex-swatch [color]
   (out/shown color :hex true))
@@ -204,9 +200,7 @@
     :api '[in-gamut?]
     :run gamut}])
 
-;; =============================================================================
 ;; Adjust
-;; =============================================================================
 
 (def ^:private amount-param
   {:key :amount :label "AMOUNT"
@@ -289,9 +283,7 @@
     :run (fn [{:keys [color alpha]} _]
            (precise-color (ct/with-alpha (ct/->rgb color) alpha)))}])
 
-;; =============================================================================
 ;; Mix and blend
-;; =============================================================================
 
 (def ^:private blend-modes
   {:multiply ct/blend-multiply
@@ -355,9 +347,7 @@
                    "Generate a series of shades toward black")
    (series-command "tones" ct/tones "Generate a series of tones toward gray")])
 
-;; =============================================================================
 ;; Palettes and gradients
-;; =============================================================================
 
 (def ^:private harmonies
   [:complementary :triadic :tetradic :analogous :split-complementary
@@ -478,9 +468,7 @@
     :api '[kelvin->color kelvin->rgb kelvin->hex]
     :run (fn [{:keys [kelvin]} _] (ct/kelvin->color kelvin))}])
 
-;; =============================================================================
 ;; Accessibility and themes
-;; =============================================================================
 
 (def ^:private levels [:aa :aa-large :aaa])
 
@@ -494,14 +482,15 @@
                (ct/alpha-blend (conj (ct/->rgb background) 1.0)
                                (ct/->rgba color))
                color)
-        result (concat [:ratio (ct/contrast-ratio text background)]
-                       (mapcat (fn [l] [l (ct/accessible? text background l)])
-                               levels))]
+        result (apply array-map
+                      :ratio (ct/contrast-ratio text background)
+                      (mapcat (fn [l] [l (ct/accessible? text background l)])
+                              levels))]
     (if level
-      (let [pass? (ct/accessible? text background level)]
-        (verdict (apply array-map (concat result [:level level :pass pass?]))
+      (let [pass? (get result level)]
+        (verdict (assoc result :level level :pass pass?)
                  pass?))
-      (apply array-map result))))
+      result)))
 
 (defn- most-readable [{:keys [color]} {:keys [on] :as opts}]
   (when (some #(< (:a %) 1) (cons on color))
@@ -703,9 +692,7 @@
     :api '[accessible-theme theme->css-vars]
     :run theme!}])
 
-;; =============================================================================
 ;; Analyze and compare
-;; =============================================================================
 
 (def ^:private metrics
   {:rgb {:distance ct/color-distance :similar? ct/similar? :threshold 50}

@@ -28,9 +28,7 @@
        (str/join (map #(str "  " % "\n") color-forms))
        "Quote colors: # and () mean something to the shell."))
 
-;; =============================================================================
 ;; Numbers
-;; =============================================================================
 
 (def ^:private number-pattern
   "[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?")
@@ -116,9 +114,7 @@
               (str label " must be from 1000 to 40000 kelvin, got "
                    (pr-str s)))))))
 
-;; =============================================================================
 ;; Colors
-;; =============================================================================
 
 (def ^:private components-re
   "Three numbers and an optional alpha. Numbers are separated by commas or
@@ -265,37 +261,34 @@
         (nil? comps)
         {:error (str fn-name "() takes 3 numbers and an optional alpha")}
 
-        (unit-error fmt comps)
-        {:error (unit-error fmt comps)}
-
         :else
-        (case fmt
-          :rgb (rgb-color comps)
-          :hsl (hue-color :hsl ct/valid-hsl? ct/hsl->rgb comps)
-          :hsv (hue-color :hsv ct/valid-hsv? ct/hsv->rgb comps)
-          :oklab (let [[l a b alpha] comps]
-                   (oklab-color :oklab
-                                [(scaled l 1) (scaled a 0.4) (scaled b 0.4)]
-                                (alpha-of alpha)))
-          :oklch (let [[l c h alpha] comps
-                       chroma (scaled c 0.4)]
-                   (if (neg? chroma)
-                     {:error "oklch chroma must not be negative"}
-                     (oklab-color :oklch
-                                  (ct/oklch->oklab
-                                   [(scaled l 1) chroma (:n h)])
-                                  (alpha-of alpha)))))))))
+        (if-let [error (unit-error fmt comps)]
+          {:error error}
+          (case fmt
+            :rgb (rgb-color comps)
+            :hsl (hue-color :hsl ct/valid-hsl? ct/hsl->rgb comps)
+            :hsv (hue-color :hsv ct/valid-hsv? ct/hsv->rgb comps)
+            :oklab (let [[l a b alpha] comps]
+                     (oklab-color :oklab
+                                  [(scaled l 1) (scaled a 0.4) (scaled b 0.4)]
+                                  (alpha-of alpha)))
+            :oklch (let [[l c h alpha] comps
+                         chroma (scaled c 0.4)]
+                     (if (neg? chroma)
+                       {:error "oklch chroma must not be negative"}
+                       (oklab-color :oklch
+                                    (ct/oklch->oklab
+                                     [(scaled l 1) chroma (:n h)])
+                                    (alpha-of alpha))))))))))
 
 (defn- library-color
   "Colors the library parses itself: hex and names. rgb() goes through
    function-color, which checks the range of each channel."
   [s]
-  (cond
-    (ct/valid-hex? s)
+  (if (ct/valid-hex? s)
     {:format :hex :color (ct/color-from-hex s)}
-
-    (ct/name->hex s)
-    {:format :name :color (ct/color-from-hex (ct/name->hex s))}))
+    (when-let [hex (ct/name->hex s)]
+      {:format :name :color (ct/color-from-hex hex)})))
 
 (defn- alpha-hex-color
   "CSS hex with an alpha channel: #rgba or #rrggbbaa. The # is required,

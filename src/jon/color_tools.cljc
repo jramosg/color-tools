@@ -554,22 +554,29 @@
 ;; =============================================================================
 
 #?(:cljs
-   (defn- plain-decimal
-     "Write the string JavaScript gives a number below 1e-6, such as
-      \"2.8e-14\", as the plain decimal the JVM prints. Any other string
-      passes through: color channels never reach the 1e21 where JavaScript
-      uses a positive exponent."
+   (defn- expand-exponent
+     "Rewrite JavaScript's exponent notation, such as 1e-7 or 1e+21, in
+      plain digits."
      [s]
-     (if-let [[_ sign digit fraction exponent]
-              (re-matches #"(-?)(\d)(?:\.(\d+))?e-(\d+)" s)]
-       (str sign "0."
-            (str/join (repeat (dec (js/parseInt exponent 10)) "0"))
-            digit fraction)
+     (if-let [[_ sign whole frac exponent]
+              (re-matches #"(-?)(\d+)\.?(\d*)e([+-]\d+)" s)]
+       (let [digits (str whole frac)
+             point (+ (count whole) (parse-long exponent))
+             zeros #(apply str (repeat % "0"))]
+         (str sign
+              (cond
+                (<= point 0) (str "0." (zeros (- point)) digits)
+                (>= point (count digits)) (str digits
+                                               (zeros (- point (count digits))))
+                :else (str (subs digits 0 point) "." (subs digits point)))))
        s)))
 
-(defn- css-number [n]
+(defn ^:no-doc plain-decimal
+  "Format a finite number as a plain decimal string without scientific
+   notation or trailing fractional zeros."
+  [n]
   #?(:clj (.toPlainString (.stripTrailingZeros (bigdec (double n))))
-     :cljs (plain-decimal (str n))))
+     :cljs (expand-exponent (str n))))
 
 (def ^:private min-alpha-decimal-places
   "Decimal places alpha keeps under :decimal-places. Alpha runs from 0 to
@@ -590,7 +597,7 @@
 
 (defn- css-rgba [rgba options]
   (let [coords (if (seq options) (round-css-coords rgba options) rgba)
-        parts (map css-number coords)]
+        parts (map plain-decimal coords)]
     (str "rgba(" (str/join "," parts) ")")))
 
 (defrecord Color [r g b a]

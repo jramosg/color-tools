@@ -187,6 +187,12 @@
       (is (str/includes? plain-out "\\u001b[31mMARKER\\u001b[0m"))
       (is (str/includes? ansi-out "\\u001b[31mMARKER\\u001b[0m"))
       (is (str/includes? ansi-out "\u001b[48;2;52;152;219m  \u001b[0m #3498db"))))
+  (testing "json escapes C0 codes only while edn escapes C0, DEL, and C1"
+    (let [sample "\u0000\u001b\u001f\u007f\u0080\u009b\u009f"]
+      (is (= "\"\\u0000\\u001b\\u001f\u007f\u0080\u009b\u009f\"\n"
+             (out/json sample)))
+      (is (= "\"\\u0000\\u001b\\u001f\\u007f\\u0080\\u009b\\u009f\"\n"
+             (out/edn sample)))))
   (testing "edn escapes control characters and stays readable by EDN readers"
     (let [evil "\u0000\u001b[31mMARKER\u001b[0m\r\n\t\u007f\u0080\u009b31m\u009f café"
           data {:input evil :items [evil]}
