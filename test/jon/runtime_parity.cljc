@@ -38,6 +38,9 @@
    :find-accessible-color ct/find-accessible-color
    :get-contrast-text ct/get-contrast-text
    :luminance ct/luminance
+   :delta-e-2000 ct/delta-e-2000
+   :delta-e-ok ct/delta-e-ok
+   :simulate-cvd ct/simulate-cvd
    :warm? ct/warm?
    :vibrant? ct/vibrant?})
 

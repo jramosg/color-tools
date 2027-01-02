@@ -93,8 +93,11 @@
    {:id :vars :long "--vars"
     :doc "Name tokens as CSS custom properties"}
    {:id :metric :long "--metric" :arg "METRIC"
-    :choices [:rgb :delta-e]
-    :doc "rgb (default) or delta-e"}
+    :choices [:rgb :delta-e :ciede2000 :oklab]
+    :doc "rgb (default), delta-e, ciede2000 or oklab"}
+   {:id :severity :long "--severity" :arg "N"
+    :parse #(parse/parse-fraction "--severity" %)
+    :doc "Simulation severity, from 0 to 1 (default 1)"}
    {:id :threshold :long "--threshold" :arg "N"
     :parse #(parse/parse-number "--threshold" 0 %)
     :doc "Threshold"}

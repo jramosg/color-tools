@@ -77,12 +77,12 @@
     :tst {:base default-color}
     :gradient {:start default-color :end "#0000ff" :steps 10 :space "rgb"}
     :alpha {:base "#ffffff" :overlay default-color :alpha-base 100 :alpha-overlay 50}
-    :delta {:color1 "#ff0000" :color2 "#fe0101"}
+    :delta {:color1 "#ff0000" :color2 "#fe0101" :algorithm "cie76"}
     :kelvin {:temp 6500}
-    :theme-generator {:base default-color :mode "light" :level "aa"}
+    :theme-generator {:base default-color :mode "light" :level "aa" :cvd "none"}
     :contrast {:bg default-color :fg "#ffffff"}
     :harmony {:base default-color}
-    :palette (with-palette-colors {:base default-color :strategy "analogous" :count 6})}))
+    :palette (with-palette-colors {:base default-color :strategy "analogous" :count 6 :cvd "none"})}))
 
 (def format-cursor (r/cursor state [:format]))
 (def color-picker-cursor (r/cursor state [:color-picker]))
@@ -725,14 +725,41 @@
          [:div.alpha-swatch-inner {:style {:background res-hex :opacity res-alpha}}]]
         [copyable-color res-hex]]]]]))
 
+(def cvd-options
+  [["none" "Normal Vision"]
+   ["protanopia" "Protanopia"]
+   ["deuteranopia" "Deuteranopia"]
+   ["tritanopia" "Tritanopia"]
+   ["achromatopsia" "Achromatopsia"]])
+
+(defn- preview-color [hex cvd]
+  (if (or (nil? cvd) (= cvd "none"))
+    hex
+    (color/simulate-cvd hex (keyword cvd))))
+
 (defn delta-section []
-  (let [{:keys [color1 color2]} @delta-cursor
-        de (color/delta-e color1 color2)
-        [interpretation _] (cond
-                             (< de 1) ["Not perceptible by human eyes" "excellent"]
-                             (< de 2) ["Perceptible through close observation" "good"]
-                             (< de 10) ["Perceptible at a glance" "fair"]
-                             :else ["Colors are significantly different" "poor"])]
+  (let [{:keys [color1 color2 algorithm]} @delta-cursor
+        algorithm (or algorithm "cie76")
+        [heading de decimals thresholds]
+        (case algorithm
+          "ciede2000" ["Delta E (CIEDE2000)"
+                       (color/delta-e-2000 color1 color2)
+                       2
+                       [1 2 10]]
+          "oklab" ["Delta E OK (Oklab)"
+                   (color/delta-e-ok color1 color2)
+                   4
+                   [0.01 0.02 0.1]]
+          ["Delta E (CIE76)"
+           (color/delta-e color1 color2)
+           2
+           [1 2 10]])
+        [t1 t2 t3] thresholds
+        interpretation (cond
+                         (< de t1) "Not perceptible by human eyes"
+                         (< de t2) "Perceptible through close observation"
+                         (< de t3) "Perceptible at a glance"
+                         :else "Colors are significantly different")]
     [:section.section
      [:h2 (:eye icons) "Perceptual Color Difference (Delta E)"]
      [:div.card
@@ -742,10 +769,16 @@
                  :on-change #(swap! state assoc-in [:delta :color1] (-> % .-target .-value))}]]
        [labeled-field {:id "delta-color-2" :label "Color 2:"}
         [:input {:type "color" :value color2
-                 :on-change #(swap! state assoc-in [:delta :color2] (-> % .-target .-value))}]]]
+                 :on-change #(swap! state assoc-in [:delta :color2] (-> % .-target .-value))}]]
+       [labeled-field {:id "delta-algorithm" :label "Algorithm:"}
+        [:select {:value algorithm
+                  :on-change #(swap! state assoc-in [:delta :algorithm] (-> % .-target .-value))}
+         [:option {:value "cie76"} "CIE76"]
+         [:option {:value "ciede2000"} "CIEDE2000"]
+         [:option {:value "oklab"} "Delta E OK"]]]]
       [:div.delta-result
-       [:h3 "Delta E (CIE76)"]
-       [:div.delta-value (.toFixed de 2)]
+       [:h3 heading]
+       [:div.delta-value (.toFixed de decimals)]
        [:div.delta-interpretation interpretation]
        [:div.delta-colors
         [copyable-color color1]
@@ -799,7 +832,7 @@
                       [:span.kelvin-preset-value (str kelvin "K")]])
                    kelvin-presets))]]]))
 
-(defn- contrast-row [tokens bg-key fg-key label]
+(defn- contrast-row [tokens bg-key fg-key label cvd]
   (let [bg (get tokens bg-key)
         fg (get tokens fg-key)
         ratio (color/contrast-ratio bg fg)]
@@ -807,18 +840,18 @@
      [:div.token-contrast-row__meta
       [:span.token-contrast-row__label label]
       [:span.token-contrast-row__pair
-       [:span.token-dot {:style {:background bg}}]
-       [:span.token-dot {:style {:background fg}}]]]
+       [:span.token-dot {:style {:background (preview-color bg cvd)}}]
+       [:span.token-dot {:style {:background (preview-color fg cvd)}}]]]
      [:strong.token-contrast-row__ratio (str ratio ":1")]]))
 
-(defn- token-chip [tokens label k]
+(defn- token-chip [tokens label k cvd]
   (let [hex (get tokens k)]
     [:button.token-chip
      {:type "button"
       :on-click #(copy-to-clipboard (.toUpperCase hex))
       :title (str "Copy " label " token")
       :aria-label (str "Copy " label " token " hex)}
-     [:span.token-chip__swatch {:style {:background hex}}]
+     [:span.token-chip__swatch {:style {:background (preview-color hex cvd)}}]
      [:span.token-chip__label label]
      [:code.token-chip__hex (.toUpperCase hex)]]))
 
@@ -833,18 +866,20 @@
 (def theme-scale-steps [:50 :100 :200 :300 :400 :500 :600 :700 :800 :900])
 
 (defn theme-generator-section []
-  (let [{:keys [base mode level]} @theme-generator-cursor
+  (let [{:keys [base mode level cvd]} @theme-generator-cursor
+        cvd (or cvd "none")
         tokens (color/accessible-theme base {:mode (keyword mode)
                                              :level (keyword level)})
         scale (:scale tokens)
-        preview-style {:background (:background tokens)
-                       :color (:on-background tokens)}
-        primary-style {:background (:primary tokens)
-                       :color (:on-primary tokens)}
-        secondary-style {:background (:secondary tokens)
-                         :color (:on-secondary tokens)}
-        accent-style {:background (:accent tokens)
-                      :color (:on-accent tokens)}]
+        show #(preview-color % cvd)
+        preview-style {:background (show (:background tokens))
+                       :color (show (:on-background tokens))}
+        primary-style {:background (show (:primary tokens))
+                       :color (show (:on-primary tokens))}
+        secondary-style {:background (show (:secondary tokens))
+                         :color (show (:on-secondary tokens))}
+        accent-style {:background (show (:accent tokens))
+                      :color (show (:on-accent tokens))}]
     [:section.section
      [:h2 (:box icons) "Accessible Theme Generator"]
      [:div.card
@@ -868,10 +903,18 @@
                                      (-> % .-target .-value))}
          [:option {:value "aa"} "WCAG AA"]
          [:option {:value "aa-large"} "WCAG AA Large"]
-         [:option {:value "aaa"} "WCAG AAA"]]]]
+         [:option {:value "aaa"} "WCAG AAA"]]]
+       [labeled-field {:id "theme-cvd" :label "Vision Preview:"}
+        [:select {:value cvd
+                  :on-change #(swap! state assoc-in
+                                     [:theme-generator :cvd]
+                                     (-> % .-target .-value))}
+         (doall (for [[v label] cvd-options]
+                  ^{:key v}
+                  [:option {:value v} label]))]]]
       [:div.theme-preview {:style preview-style}
-       [:div.theme-preview__panel {:style {:background (:surface tokens)
-                                           :color (:on-surface tokens)}}
+       [:div.theme-preview__panel {:style {:background (show (:surface tokens))
+                                           :color (show (:on-surface tokens))}}
         [:div.theme-preview__eyebrow "Generated tokens"]
         [:h3 "Production UI theme from one color"]
         [:p
@@ -895,16 +938,16 @@
                            ["Accent" :accent]
                            ["Focus" :focus-ring]]]
             ^{:key label}
-            [token-chip tokens label k]))]]
+            [token-chip tokens label k cvd]))]]
        [:div.token-card
         [:div.token-card__header
          [:h4 "Contrast Pairs"]
          [:span (str/upper-case level)]]
-        [contrast-row tokens :background :on-background "Background"]
-        [contrast-row tokens :surface :on-surface "Surface"]
-        [contrast-row tokens :primary :on-primary "Primary"]
-        [contrast-row tokens :secondary :on-secondary "Secondary"]
-        [contrast-row tokens :accent :on-accent "Accent"]]]
+        [contrast-row tokens :background :on-background "Background" cvd]
+        [contrast-row tokens :surface :on-surface "Surface" cvd]
+        [contrast-row tokens :primary :on-primary "Primary" cvd]
+        [contrast-row tokens :secondary :on-secondary "Secondary" cvd]
+        [contrast-row tokens :accent :on-accent "Accent" cvd]]]
       [:div.token-card.token-card--scale
        [:div.token-card__header
         [:h4 "Color Scale"]
@@ -914,13 +957,14 @@
          (for [k theme-scale-steps
                :let [hex (get scale k)]]
            (when hex
-             ^{:key k}
-             [:button.theme-scale__swatch
-              {:type "button"
-               :style {:background hex :color (color/get-contrast-text hex)}
-               :on-click #(copy-to-clipboard (.toUpperCase hex))}
-              [:span.theme-scale__step (name k)]
-              [:code.theme-scale__hex (.toUpperCase hex)]])))]]
+             (let [display-hex (show hex)]
+               ^{:key k}
+               [:button.theme-scale__swatch
+                {:type "button"
+                 :style {:background display-hex :color (color/get-contrast-text display-hex)}
+                 :on-click #(copy-to-clipboard (.toUpperCase hex))}
+                [:span.theme-scale__step (name k)]
+                [:code.theme-scale__hex (.toUpperCase hex)]]))))]]
       [:div.palette-export
        [:button.btn.btn-primary
         {:on-click #(copy-to-clipboard (css-vars-text tokens))}
@@ -1010,7 +1054,8 @@
     (swap! state update :palette #(with-palette-colors (assoc % :base new-base)))))
 
 (defn palette-section []
-  (let [{:keys [base strategy count colors]} @palette-cursor]
+  (let [{:keys [base strategy count colors cvd]} @palette-cursor
+        cvd (or cvd "none")]
     [:section.section
      [:h2 (:palette icons) "Palette Generator"]
      [:div.card
@@ -1038,6 +1083,14 @@
                                 (swap! state update :palette
                                        #(with-palette-colors (assoc % :count v)))))}]
         [:span count]]
+       [labeled-field {:id "palette-cvd" :label "Vision Preview:"}
+        [:select {:value cvd
+                  :on-change #(swap! state assoc-in
+                                     [:palette :cvd]
+                                     (-> % .-target .-value))}
+         (doall (for [[v label] cvd-options]
+                  ^{:key v}
+                  [:option {:value v} label]))]]
        [:div.palette-actions
         [:button.btn.btn-primary {:on-click generate-palette!}
          (:zap icons) "Generate"]
@@ -1049,11 +1102,12 @@
           (doall (map-indexed
                   (fn [i hex]
                     (let [upper-hex (.toUpperCase hex)
-                          text-color (color/get-contrast-text hex)]
+                          display-hex (preview-color hex cvd)
+                          text-color (color/get-contrast-text display-hex)]
                       ^{:key i}
                       [swatch-button
                        {:class "palette-swatch"
-                        :style {:background hex :color text-color}
+                        :style {:background display-hex :color text-color}
                         :on-click #(copy-to-clipboard upper-hex)
                         :title (str "Click to copy " upper-hex)
                         :aria-label (str "Copy color " upper-hex)}

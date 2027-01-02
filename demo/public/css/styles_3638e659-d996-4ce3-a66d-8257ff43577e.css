@@ -1045,7 +1045,7 @@ main.container {
 
 .delta-controls {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 1.75rem;
   margin-bottom: 1.5rem;
 }
@@ -1180,7 +1180,7 @@ main.container {
 
 .theme-controls {
   display: grid;
-  grid-template-columns: minmax(220px, 1.4fr) minmax(150px, 0.8fr) minmax(170px, 0.8fr);
+  grid-template-columns: minmax(180px, 1.2fr) repeat(3, minmax(140px, 1fr));
   gap: 1.1rem;
   align-items: end;
   padding: 1rem;

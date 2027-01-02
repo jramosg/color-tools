@@ -701,7 +701,31 @@
                "theme '#3498db' --mode both --format css > theme.css"
                "theme '#3498db' --mode both --format css --dark-selector .dark"]
     :api '[accessible-theme theme->css-vars]
-    :run theme!}])
+    :run theme!}
+
+   {:name "simulate"
+    :group :accessibility
+    :summary "Simulate color vision deficiency for colors"
+    :doc (str "DEFICIENCY is protanopia, deuteranopia, tritanopia or\n"
+              "achromatopsia. Uses linear-sRGB simulation (Machado et al.\n"
+              "for dichromacy, sRGB luminance for achromatopsia). Use\n"
+              "--severity from 0 to 1 (or a percentage) for partial CVD.")
+    :params [{:key :deficiency :label "DEFICIENCY"
+              :choices [:protanopia :deuteranopia :tritanopia :achromatopsia]
+              :parse #(parse/parse-choice
+                       "DEFICIENCY"
+                       [:protanopia :deuteranopia :tritanopia :achromatopsia]
+                       %)}
+             (variadic color-param 1)]
+    :each? true
+    :opts [:severity]
+    :examples ["simulate deuteranopia '#e74c3c'"
+               "simulate protanopia '#e74c3c' '#2ecc71' --json"
+               "simulate tritanopia '#3498db' --severity 0.5"]
+    :api '[simulate-cvd]
+    :run (fn [{:keys [deficiency color]} {:keys [severity]}]
+           (keep-alpha (ct/simulate-cvd color deficiency (or severity 1.0))
+                       color))}])
 
 ;; =============================================================================
 ;; Analyze and compare
@@ -711,13 +735,20 @@
   {:rgb {:distance ct/color-distance :similar? ct/similar? :threshold 50}
    :delta-e {:distance ct/delta-e
              :similar? ct/perceptually-similar?
-             :threshold 2.3}})
+             :threshold 2.3}
+   :ciede2000 {:distance ct/delta-e-2000
+               :similar? #(ct/perceptually-similar? %1 %2 %3 :ciede2000)
+               :threshold 2.3}
+   :oklab {:distance ct/delta-e-ok
+           :similar? #(ct/perceptually-similar? %1 %2 %3 :oklab)
+           :threshold 0.02}})
 
 (def ^:private metric-doc
   (str "--metric rgb is the straight-line distance between the RGB\n"
-       "channels, from 0 to about 441.67. --metric delta-e is the CIE76\n"
-       "difference in CIE L*a*b*. Smaller values mean a closer match\n"
-       "under the chosen metric."))
+       "channels, from 0 to about 441.67. --metric delta-e is CIE76,\n"
+       "--metric ciede2000 is CIEDE2000 in CIE L*a*b*, and --metric\n"
+       "oklab is Euclidean distance in Oklab. Smaller values mean a\n"
+       "closer match under the chosen metric."))
 
 (defn- similar [{:keys [color other]} {:keys [metric threshold]}]
   (let [metric (or metric :rgb)
@@ -751,8 +782,10 @@
     :params [color-param (assoc color-param :key :other)]
     :opts [:metric]
     :examples ["distance '#3498db' '#2980b9'"
-               "distance '#3498db' '#2980b9' --metric delta-e"]
-    :api '[color-distance delta-e]
+               "distance '#3498db' '#2980b9' --metric delta-e"
+               "distance '#3498db' '#2980b9' --metric ciede2000"
+               "distance '#3498db' '#2980b9' --metric oklab"]
+    :api '[color-distance delta-e delta-e-2000 delta-e-ok]
     :run (fn [{:keys [color other]} {:keys [metric]}]
            ((:distance (metrics (or metric :rgb))) color other))}
 
@@ -760,12 +793,13 @@
     :group :compare
     :summary "Check that two colors are close; exit 1 if not"
     :doc (str metric-doc "\n"
-              "The default --threshold is 50 for rgb and 2.3 for delta-e,\n"
-              "the just noticeable difference.")
+              "The default --threshold is 50 for rgb, 2.3 for delta-e and\n"
+              "ciede2000 (JND), and 0.02 for oklab.")
     :params [color-param (assoc color-param :key :other)]
     :opts [:metric [:threshold "Largest distance that counts as similar"]]
     :examples ["similar '#3498db' '#3499dc'"
-               "similar '#3498db' '#2980b9' --metric delta-e --threshold 5"]
+               "similar '#3498db' '#2980b9' --metric delta-e --threshold 5"
+               "similar '#3498db' '#2980b9' --metric ciede2000 --threshold 5"]
     :api '[similar? perceptually-similar?]
     :run similar}
 
