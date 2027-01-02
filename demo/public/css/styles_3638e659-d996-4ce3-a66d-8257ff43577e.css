@@ -559,20 +559,66 @@ main.container {
 }
 
 .conversion-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
   background: var(--bg-surface);
   padding: 1rem;
   border-radius: var(--radius-sm);
   text-align: center;
   border: 1px solid var(--border);
+  transition:
+    border-color 0.2s var(--ease-out),
+    transform 0.2s var(--ease-out);
+}
+
+.conversion-item:hover,
+.conversion-item:focus-visible {
+  border-color: var(--border-accent);
+  transform: translateY(-1px);
+}
+
+.conversion-item:active {
+  transform: translateY(0);
+}
+
+.conversion-item__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .conversion-item strong {
   display: block;
-  margin-bottom: 0.4rem;
+  margin-bottom: 0;
   color: var(--text-muted);
   font-size: 0.75rem;
   text-transform: none;
   letter-spacing: 0.08em;
+}
+
+.conversion-item__icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  opacity: 0.65;
+  transition:
+    opacity 0.2s var(--ease-out),
+    color 0.2s var(--ease-out);
+}
+
+.conversion-item__icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.conversion-item:hover .conversion-item__icon,
+.conversion-item:focus-visible .conversion-item__icon {
+  opacity: 1;
+  color: var(--accent-text);
 }
 
 .conversion-item code {
@@ -1293,7 +1339,7 @@ main.container {
 
 .token-chip {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   gap: 0.6rem;
   min-height: 48px;
@@ -1329,6 +1375,11 @@ main.container {
 }
 
 .token-chip__hex {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
   font-family: var(--font-mono);
   color: var(--accent-text);
   font-size: 0.75rem;
@@ -1398,6 +1449,7 @@ main.container {
 }
 
 .theme-scale__swatch {
+  min-width: 0;
   min-height: 86px;
   padding: 0.65rem 0.45rem;
   display: flex;
@@ -1406,6 +1458,7 @@ main.container {
   justify-content: space-between;
   gap: 0.25rem;
   border-radius: var(--radius-xs);
+  overflow: hidden;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   transition: transform 0.18s var(--ease-out);
 }
@@ -1420,6 +1473,10 @@ main.container {
 }
 
 .theme-scale__hex {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 0.64rem;
   line-height: 1;
@@ -1585,7 +1642,15 @@ main.container {
   height: 16px;
 }
 
+.copyable-color__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .copyable-color__icon {
+  flex-shrink: 0;
   opacity: 0.5;
   display: flex;
   align-items: center;
@@ -1634,6 +1699,8 @@ main.container {
 
 .palette-swatch {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1642,7 +1709,7 @@ main.container {
   transition: flex 0.4s var(--ease-out);
   position: relative;
   user-select: none;
-  padding-bottom: 1rem;
+  padding: 0 0.4rem 1rem;
 }
 
 .palette-swatch:hover,
@@ -1698,10 +1765,16 @@ main.container {
   flex-direction: column;
   align-items: center;
   gap: 0.15rem;
+  max-width: 100%;
+  min-width: 0;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 .palette-swatch__hex {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 0.78rem;
   font-weight: 500;
