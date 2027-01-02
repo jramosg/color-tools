@@ -32,7 +32,7 @@
     :choices out/color-formats
     :doc "Print colors in this format; see Formats"}
    {:id :format :long "--format" :short "-f" :arg "FORMAT"
-    :choices [:text :json :edn :css]
+    :complete [:text :json :edn :css]
     :doc "Output as text (default), json or edn"}
    {:id :json :long "--json" :doc "Same as --format json"}
    {:id :edn :long "--edn" :doc "Same as --format edn"}
@@ -292,6 +292,17 @@
       (update opts id (fnil into []) value)
       (assoc opts id value))))
 
+(defn- unknown-option-hint [flag]
+  (or (if (str/starts-with? flag "--")
+        (did-you-mean flag (filter #(str/starts-with? % "--")
+                                   (keys option-by-flag)))
+        (when-let [match (first (filter #(and (not (str/starts-with? % "--"))
+                                              (= (str/lower-case flag)
+                                                 (str/lower-case %)))
+                                        (keys option-by-flag)))]
+          (str "Did you mean " match " (" (:long (option-by-flag match)) ")?")))
+      (str "Run '" program " help' for options.")))
+
 (defn- parse-argv!
   "Split argv into options and positional arguments. Options may come
    anywhere; -- ends them."
@@ -316,10 +327,7 @@
             (nil? spec)
             (throw (parse/usage-error
                     (str "unknown option " flag)
-                    (when (str/starts-with? flag "--")
-                      (did-you-mean flag
-                                    (filter #(str/starts-with? % "--")
-                                            (keys option-by-flag))))))
+                    (unknown-option-hint flag)))
 
             (and (nil? (:arg spec)) inline)
             (throw (parse/usage-error (str flag " takes no value")))
@@ -341,9 +349,20 @@
         :else
         (recur more opts (conj positional token))))))
 
+(defn- parse-format [command raw]
+  (let [choices (if (:css? command)
+                  [:text :json :edn :css]
+                  [:text :json :edn])]
+    (when (and (not (:css? command))
+               (= "css" (str/lower-case (str/trim raw))))
+      (throw (parse/usage-error
+              (str "--format css is not available for '"
+                   (:name command) "'"))))
+    (parse/parse-choice "--format" choices raw)))
+
 (defn- check-options
   "Reject options the command does not take, and pairs that contradict
-   each other."
+   each other. Returns `opts` with command-dependent global options parsed."
   [command opts]
   (when (< 1 (count (filter opts [:format :json :edn])))
     (throw (parse/usage-error
@@ -362,15 +381,15 @@
                    (:name command) "'")
               (str "Run '" program " help " (:name command)
                    "' for its options.")))))
-  (when (= :css (:format opts))
-    (when-not (:css? command)
-      (throw (parse/usage-error
-              (str "--format css is not available for '"
-                   (:name command) "'"))))
-    (when-not (out/css-color-formats (:to opts :hex))
+  (let [opts (cond-> opts
+               (some? (:format opts))
+               (update :format #(parse-format command %)))]
+    (when (and (= :css (:format opts))
+               (not (out/css-color-formats (:to opts :hex))))
       (throw (parse/usage-error
               (str "--to " (name (:to opts)) " is not a CSS color;"
-                   " use hex, hex8, rgb, rgba, hsl, oklab or oklch"))))))
+                   " use hex, hex8, rgb, rgba, hsl, oklab or oklch"))))
+    opts))
 
 ;; =============================================================================
 ;; Binding arguments
@@ -379,8 +398,8 @@
 (defn- prepare-options
   "Validate command configuration once, before expanding stdin."
   [command args opts]
-  (check-options command opts)
-  (let [overrides (into {} (keep #(when (map? %) [(:id %) %]))
+  (let [opts (check-options command opts)
+        overrides (into {} (keep #(when (map? %) [(:id %) %]))
                         (:opts command))
         specs (command-options command)
         prepared
@@ -619,12 +638,17 @@
      :out (if (:quiet opts) "" (render output opts process))
      :err ""}))
 
+(defn- with-completion-choices [spec]
+  (cond-> spec
+    (and (not (:choices spec)) (:complete spec))
+    (assoc :choices (:complete spec))))
+
 (defn- completion-options [command]
   (let [options (concat (map option-by-id global-options)
                         (command-options command))
         by-id (into {} (map (juxt :id identity)) options)]
     (map (fn [id]
-           (cond-> (by-id id)
+           (cond-> (with-completion-choices (by-id id))
              (and (= :format id) (not (:css? command)))
              (update :choices #(vec (remove #{:css} %)))))
          (distinct (map :id options)))))
@@ -651,15 +675,16 @@
                       [{:name "help" :summary "Show help"}
                        {:name "completions"
                         :summary "Print a shell completion script"}])
-    :global-options (map option-by-id global-options)
+    :global-options (map (comp with-completion-choices option-by-id)
+                         global-options)
     :command-options
-    (into {"help" (map option-by-id global-options)
+    (into {"help" (map (comp with-completion-choices option-by-id)
+                       global-options)
            "completions" [(option-by-id :help)]}
           (for [command commands/commands
                 n (cons (:name command) (:aliases command))]
             [n (completion-options command)]))
-    :options (map #(cond-> % (:complete %) (assoc :choices (:complete %)))
-                  option-specs)
+    :options (map with-completion-choices option-specs)
     :first-arguments (into {"help" (concat (map :name commands/commands)
                                            ["completions"])
                             "completions" completions/shells}
@@ -725,8 +750,23 @@
           {:exit exit-ok :out (completion-script more) :err ""})
 
       ;; A color where a command goes is shorthand for info.
-      (and (not (command-by-name word)) (color-word? word))
+      (and (not (command-by-name word)) (= "-" word))
       (run-command! (command-by-name "info") (vec args) opts process)
+
+      (not (command-by-name word))
+      (let [{:keys [error]} (parse/try-color word)]
+        (cond
+          (nil? error)
+          (run-command! (command-by-name "info") (vec args) opts process)
+
+          (or (not= "not a color" error)
+              (str/starts-with? (str/trim word) "#"))
+          (throw (parse/usage-error
+                  (str "invalid color " (pr-str word) ": " error)
+                  parse/color-hint))
+
+          :else
+          (run-command! (find-command word) (vec more) opts process)))
 
       :else
       (run-command! (find-command word) (vec more) opts process))))

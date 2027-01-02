@@ -75,8 +75,12 @@
     ["completions" "bash" "--mode" "dark"]
     "--mode is not an option of 'completions'"
     ["completions" "bash" "--quiet"] "--quiet is not an option of 'completions'"
-    ["convert" "#fff" "--bogus"] "unknown option --bogus\n"
-    ["convert" "#fff" "-x"] "unknown option -x\n"
+    ["convert" "#fff" "--bogus"]
+    "unknown option --bogus\nRun 'color-tools help' for options."
+    ["convert" "#fff" "-x"]
+    "unknown option -x\nRun 'color-tools help' for options."
+    ["-v"] "unknown option -v\nDid you mean -V (--version)?"
+    ["convert" "#fff" "-H"] "unknown option -H\nDid you mean -h (--help)?"
     ["similar" "red" "red" "--threshold" "-1"] "--threshold must be at least 0"
     ["convert" "#fff" "--josn"] "unknown option --josn\nDid you mean --json?"
     ["convert" "#fff" "--to"] "--to needs a value: --to FORMAT"
@@ -85,6 +89,15 @@
     ["convert" "#fff" "--as" "hex"] "--as is not an option of 'convert'"
     ["convert" "#fff" "--precision" "x"] "--precision must be a whole number"
     ["convert" "#fff" "--format" "css"] "--format css is not available"
+    ["convert" "#fff" "--format" "CSS"] "--format css is not available"
+    ["convert" "#fff" "--format" "yaml"]
+    "--format must be one of text, json, edn; got \"yaml\""
+    ["theme" "#fff" "--format" "yaml"]
+    "--format must be one of text, json, edn, css; got \"yaml\""
+    ["rgb(300, 0, 0)"]
+    "invalid color \"rgb(300, 0, 0)\": rgb channels must be from 0 to 255\nAccepted colors:"
+    ["#12345"] "invalid color \"#12345\": not a color\nAccepted colors:"
+    ["500k"] "invalid color \"500k\": kelvin must be from 1000 to 40000\nAccepted colors:"
     ["convert" "-" "-"] "only one argument can be - (stdin)"
     ["lighten" "-"] "missing AMOUNT\nUsage: color-tools lighten COLOR AMOUNT"
     ["lighten" "-" "x"] "AMOUNT must be"
@@ -105,7 +118,18 @@
   (testing "a command name wins over a color"
     (is (= "red\n" (out "name" "red"))))
   (testing "anything else is still an unknown command"
-    (is (= 2 (:exit (run "nope" "#fff")))))
+    (let [{:keys [exit err]} (run "nope" "#fff")]
+      (is (= 2 exit))
+      (is (str/starts-with? err "color-tools: unknown command \"nope\""))))
+  (testing "invalid shorthand colors surface color errors instead of unknown command"
+    (let [{:keys [exit err]} (run "rgb(300, 0, 0)")]
+      (is (= 2 exit))
+      (is (str/includes? err "rgb channels must be from 0 to 255"))
+      (is (str/includes? err "Accepted colors:")))
+    (let [{:keys [exit err]} (run "#12345")]
+      (is (= 2 exit))
+      (is (str/starts-with? err "color-tools: invalid color \"#12345\":"))
+      (is (str/includes? err "Accepted colors:"))))
   (testing "help help is the top-level help"
     (is (= (out "help") (out "help" "help")))))
 
@@ -932,6 +956,8 @@
             "--dark-selector needs --mode both"]
            [["convert" "-" "--format" "css"]
             "--format css is not available for 'convert'"]
+           [["convert" "-" "--format" "yaml"]
+            "--format must be one of text, json, edn; got \"yaml\""]
            [["theme" "-" "--format" "css" "--to" "lab"]
             "--to lab is not a CSS color"]]]
     (doseq [stdin ["" "red\n"]]

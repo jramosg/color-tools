@@ -796,11 +796,9 @@
 (defn saturate
   "Increase saturation of a color by a percentage (0-1)"
   [color amount]
-  (let [rgb (adjust-hsl color (fn [[h s l]]
-                                [h (clamp (+ s (* amount 100)) 0 100) l]))]
-    (if (string? color)
-      (rgb->hex rgb)
-      rgb)))
+  (like-input color
+              (adjust-hsl color (fn [[h s l]]
+                                  [h (clamp (+ s (* amount 100)) 0 100) l]))))
 
 (defn desaturate
   "Decrease saturation of a color by a percentage (0-1)"
@@ -830,11 +828,8 @@
   [color]
   (let [color-record (normalize-color-input color)
         [r g b] (->rgb color-record)
-        gray (round-int (+ (* 0.299 r) (* 0.587 g) (* 0.114 b)))
-        gray-rgb [gray gray gray]]
-    (if (string? color)
-      (rgb->hex gray-rgb)
-      gray-rgb)))
+        gray (round-int (+ (* 0.299 r) (* 0.587 g) (* 0.114 b)))]
+    (like-input color [gray gray gray])))
 
 ;; =============================================================================
 ;; Color Mixing and Blending
