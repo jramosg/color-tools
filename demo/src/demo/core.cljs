@@ -75,7 +75,7 @@
     :converter {:input default-converter-input :format "auto"}
     :blend {:base default-color :overlay "#ff0000"}
     :tst {:base default-color}
-    :gradient {:start default-color :end "#0000ff" :steps 10 :space "rgb"}
+    :gradient {:stops [default-color "#0000ff"] :steps 10 :space "rgb" :angle 90}
     :alpha {:base "#ffffff" :overlay default-color :alpha-base 100 :alpha-overlay 50}
     :delta {:color1 "#ff0000" :color2 "#fe0101"}
     :kelvin {:temp 6500}
@@ -260,7 +260,7 @@
                                                     (assoc :color-picker v)
                                                     (assoc-in [:blend :base] v)
                                                     (assoc-in [:tst :base] v)
-                                                    (assoc-in [:gradient :start] v)
+                                                    (assoc-in [:gradient :stops 0] v)
                                                     (assoc-in [:alpha :base] v)
                                                     (assoc-in [:harmony :base] v)
                                                     (assoc-in [:theme-generator :base] v)
@@ -650,35 +650,134 @@
                                      pct]))
                                 colors))]]))]]]))
 
+(def min-gradient-stops 2)
+(def max-gradient-stops 8)
+(def gradient-angle-presets [0 45 90 135 180])
+(def gradient-stop-defaults
+  ["#6366f1" "#ec4899" "#f59e0b" "#10b981" "#8b5cf6" "#06b6d4"])
+
+(defn- gradient-css [angle stops]
+  (str "background: linear-gradient("
+       angle "deg, "
+       (str/join ", " (map str/upper-case stops))
+       ");"))
+
+(defn- add-gradient-stop [stops]
+  (if (< (count stops) max-gradient-stops)
+    (let [next-color (nth gradient-stop-defaults
+                          (mod (- (count stops) min-gradient-stops)
+                               (count gradient-stop-defaults)))]
+      (conj stops next-color))
+    stops))
+
+(defn- remove-gradient-stop [stops idx]
+  (if (> (count stops) min-gradient-stops)
+    (vec (concat (subvec stops 0 idx) (subvec stops (inc idx))))
+    stops))
+
 (defn gradient-section []
-  (let [{:keys [start end steps space]} @gradient-cursor
-        gradient (color/gradient [start end] steps (keyword space))]
+  (let [{:keys [stops steps space angle]} @gradient-cursor
+        gradient (color/gradient stops steps (keyword space))
+        css-decl (gradient-css angle stops)
+        can-add? (< (count stops) max-gradient-stops)
+        can-remove? (> (count stops) min-gradient-stops)]
     [:section.section
      [:h2 (:activity icons) "Interpolation & Gradients"]
      [:div.card
+      [:div.gradient-stops
+       [:div.gradient-stops__header
+        [:h3.gradient-stops__title "Color Stops"]
+        [:button.gradient-add-stop
+         {:type "button"
+          :disabled (not can-add?)
+          :aria-label "Add color stop"
+          :title (if can-add?
+                   "Add a new color stop"
+                   (str "Maximum of " max-gradient-stops " stops reached"))
+          :on-click #(swap! state update-in [:gradient :stops] add-gradient-stop)}
+         "+ Add Stop"]]
+       [:div.gradient-stops__list
+        (doall
+         (map-indexed
+          (fn [i hex]
+            (let [upper-hex (str/upper-case hex)
+                  stop-num (inc i)]
+              ^{:key i}
+              [:div.gradient-stop-row
+               [:input.gradient-stop-row__picker
+                {:id (str "gradient-stop-" stop-num)
+                 :type "color"
+                 :value hex
+                 :aria-label (str "Color stop " stop-num)
+                 :on-change #(swap! state assoc-in
+                                    [:gradient :stops i]
+                                    (-> % .-target .-value))}]
+               [:code.gradient-stop-row__hex upper-hex]
+               [:button.gradient-stop-row__remove
+                {:type "button"
+                 :disabled (not can-remove?)
+                 :aria-label (str "Remove color stop " stop-num)
+                 :title (if can-remove?
+                          (str "Remove stop " stop-num)
+                          (str "At least " min-gradient-stops " stops are required"))
+                 :on-click #(swap! state update-in
+                                   [:gradient :stops]
+                                   remove-gradient-stop i)}
+                "×"]]))
+          stops))]]
       [:div.gradient-controls
-       [labeled-field {:id "gradient-start-color" :label "Start Color:"}
-        [:input {:type "color" :value start
-                 :on-change #(swap! state assoc-in [:gradient :start] (-> % .-target .-value))}]]
-       [labeled-field {:id "gradient-end-color" :label "End Color:"}
-        [:input {:type "color" :value end
-                 :on-change #(swap! state assoc-in [:gradient :end] (-> % .-target .-value))}]]
        [labeled-field {:id "gradient-steps" :label "Steps:"}
-        [:input {:type "range" :min 3 :max 20 :value steps
+        [:input {:type "range" :min 2 :max 20 :value steps
                  :aria-valuetext (str steps " steps")
-                 :on-change #(swap! state assoc-in [:gradient :steps] (js/parseInt (-> % .-target .-value)))}]
+                 :on-change #(swap! state assoc-in [:gradient :steps] (js/parseInt (-> % .-target .-value) 10))}]
         [:span steps]]
        [labeled-field {:id "gradient-color-space" :label "Color Space:"}
         [:select {:value space
                   :on-change #(swap! state assoc-in [:gradient :space] (-> % .-target .-value))}
          [:option {:value "rgb"} "RGB"]
          [:option {:value "hsl"} "HSL"]
-         [:option {:value "hsv"} "HSV"]]]]
-      [:div.gradient-display
-       (doall (map-indexed (fn [i c]
-                             ^{:key i}
-                             [:div.gradient-step {:style {:background c :color (color/get-contrast-text c)} :data-color c}])
-                           gradient))]]]))
+         [:option {:value "hsv"} "HSV"]]]
+       [:div.input-group.gradient-angle-group
+        [:div.gradient-angle-header
+         [:label {:for "gradient-angle"} "Angle:"]
+         [:div.gradient-angle-presets {:role "group" :aria-label "Angle presets"}
+          (doall
+           (for [preset gradient-angle-presets]
+             ^{:key preset}
+             [:button.gradient-angle-preset
+              {:type "button"
+               :class (when (= angle preset) "is-active")
+               :aria-pressed (= angle preset)
+               :aria-label (str "Set gradient angle to " preset " degrees")
+               :on-click #(swap! state assoc-in [:gradient :angle] preset)}
+              (str preset "°")]))]]
+        [:div.gradient-range-row
+         [:input {:id "gradient-angle"
+                  :type "range" :min 0 :max 360 :value angle
+                  :aria-valuetext (str angle " degrees")
+                  :on-change #(swap! state assoc-in [:gradient :angle] (js/parseInt (-> % .-target .-value) 10))}]
+         [:span.gradient-angle-value (str angle "°")]]]]
+      [:div.gradient-display {:role "group" :aria-label "Interpolated gradient steps"}
+       (doall
+        (map-indexed
+         (fn [i c]
+           (let [upper-hex (str/upper-case c)]
+             ^{:key i}
+             [swatch-button
+              {:class "gradient-step"
+               :style {:background c :color (color/get-contrast-text c)}
+               :data-color upper-hex
+               :title (str "Click to copy " upper-hex)
+               :aria-label (str "Copy gradient step " (inc i) " color " upper-hex)
+               :on-click #(copy-to-clipboard upper-hex)}]))
+         gradient))]
+      [:div.gradient-css-output
+       [:code.gradient-css-code {:aria-label "Generated CSS linear gradient"} css-decl]
+       [:button.btn.btn-primary.gradient-copy-btn
+        {:type "button"
+         :aria-label "Copy gradient CSS"
+         :on-click #(copy-to-clipboard css-decl)}
+        "Copy CSS"]]]]))
 
 (defn alpha-section []
   (let [{:keys [base overlay alpha-base alpha-overlay]} @alpha-cursor

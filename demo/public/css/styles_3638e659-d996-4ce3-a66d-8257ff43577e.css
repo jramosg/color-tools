@@ -941,52 +941,315 @@ main.container {
 
 /* ---- Gradient Section ---- */
 
+.gradient-stops {
+  margin-bottom: 1.5rem;
+}
+
+.gradient-stops__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.gradient-stops__title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+
+.gradient-add-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition:
+    background-color 0.16s,
+    border-color 0.16s,
+    color 0.16s,
+    opacity 0.16s;
+}
+
+.gradient-add-stop:hover:not(:disabled) {
+  border-color: var(--border-accent);
+  background: var(--accent-glow);
+  color: var(--accent-text);
+}
+
+.gradient-add-stop:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gradient-stops__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.gradient-stop-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0.65rem 0.4rem 0.4rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.gradient-stop-row__picker {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  cursor: pointer;
+}
+
+.gradient-stop-row__picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.gradient-stop-row__picker::-webkit-color-swatch {
+  border: none;
+  border-radius: 1px;
+}
+
+.gradient-stop-row__picker::-moz-color-swatch {
+  border: none;
+  border-radius: 1px;
+}
+
+.gradient-stop-row__hex {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  width: 5.2rem;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+.gradient-stop-row__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  font-size: 1.15rem;
+  line-height: 1;
+  flex-shrink: 0;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    opacity 0.15s;
+}
+
+.gradient-stop-row__remove:hover:not(:disabled) {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.gradient-stop-row__remove:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .gradient-controls {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 1rem;
-  margin-bottom: 1.75rem;
+  gap: 1rem 1.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.gradient-controls .input-group {
+  margin-bottom: 0;
+}
+
+.gradient-angle-group {
+  grid-column: 1 / -1;
+}
+
+.gradient-angle-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.gradient-angle-header label {
+  margin-bottom: 0;
+}
+
+.gradient-angle-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.gradient-angle-preset {
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.gradient-angle-preset:hover {
+  border-color: var(--border-accent);
+  color: var(--text-primary);
+}
+
+.gradient-angle-preset.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg-base);
+}
+
+.gradient-range-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.gradient-range-row input[type="range"] {
+  flex: 1;
+  width: auto;
+  margin-right: 0;
+}
+
+.gradient-angle-value {
+  min-width: 2.75rem;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--accent-text);
 }
 
 .gradient-display {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
-  gap: 0;
-  height: 72px;
+  display: flex;
+  width: 100%;
+  height: 74px;
   border-radius: var(--radius-sm);
-  overflow: hidden;
+  overflow: visible;
   box-shadow: var(--shadow-md);
-  margin-bottom: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  margin-top: 2rem;
+  margin-bottom: 1.25rem;
+  position: relative;
 }
 
 .gradient-step {
+  flex: 1;
+  min-width: 0;
   height: 100%;
   position: relative;
-  transition: transform 0.15s var(--ease-out);
+  cursor: pointer;
+  padding: 0;
+  transition: filter 0.15s var(--ease-out);
 }
 
-.gradient-step:hover {
-  transform: scaleY(1.12);
-  z-index: 1;
+.gradient-step:first-child {
+  border-top-left-radius: var(--radius-sm);
+  border-bottom-left-radius: var(--radius-sm);
 }
 
-.gradient-step:hover::after {
+.gradient-step:last-child {
+  border-top-right-radius: var(--radius-sm);
+  border-bottom-right-radius: var(--radius-sm);
+}
+
+.gradient-step:hover,
+.gradient-step:focus-visible {
+  z-index: 2;
+  filter: brightness(1.06);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+
+.gradient-step:hover::after,
+.gradient-step:focus-visible::after {
   content: attr(data-color);
   position: absolute;
   bottom: 100%;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--bg-base);
-  color: var(--accent-text);
-  padding: 0.2rem 0.5rem;
-  border-radius: var(--radius-xs);
+  background: var(--text-primary);
+  color: var(--bg-base);
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.45rem;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.gradient-step:first-child:hover::after,
+.gradient-step:first-child:focus-visible::after {
+  left: 0;
+  transform: none;
+}
+
+.gradient-step:last-child:hover::after,
+.gradient-step:last-child:focus-visible::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.gradient-css-output {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
+  background: var(--bg-surface);
+}
+
+.gradient-css-code {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  padding-bottom: 0.1rem;
+}
+
+.gradient-copy-btn {
+  min-height: 2.2rem;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.84rem;
+  flex-shrink: 0;
 }
 
 /* ---- Alpha Blending ---- */
@@ -1912,6 +2175,9 @@ main.container {
   z-index: 999;
   pointer-events: none;
   white-space: nowrap;
+  max-width: calc(100vw - 2rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
   animation: toast-in 0.25s var(--ease-out);
 }
 
@@ -2079,6 +2345,16 @@ main.container {
 
   .kelvin-info {
     grid-template-columns: 1fr;
+  }
+
+  .gradient-css-output {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .gradient-copy-btn {
+    width: 100%;
+    justify-content: center;
   }
 
   .theme-scale {
