@@ -234,6 +234,115 @@
     [:option {:value "hex"} "HEX"]
     [:option {:value "rgba"} "RGBA"]]])
 
+(defn normalize-hex
+  "Trim whitespace, prepend # when omitted, expand 3-digit shorthand to
+   6 digits, and lowercase. Returns nil if s is not a valid hex color."
+  [s]
+  (when (string? s)
+    (let [trimmed (str/trim s)]
+      (when (color/valid-hex? trimmed)
+        (let [digits (if (str/starts-with? trimmed "#")
+                       (subs trimmed 1)
+                       trimmed)
+              expanded (if (= 3 (count digits))
+                         (apply str (mapcat (fn [ch] [ch ch]) digits))
+                         digits)]
+          (str "#" (str/lower-case expanded)))))))
+
+(defn cascade-base-color!
+  "Apply a hex color across the top Color Picker and all 10 tool sections."
+  [hex]
+  (let [upper (.toUpperCase hex)]
+    (swap! state
+           (fn [m]
+             (-> m
+                 (assoc :color-picker hex)
+                 (assoc :converter {:input upper :format "auto"})
+                 (assoc-in [:blend :base] hex)
+                 (assoc-in [:tst :base] hex)
+                 (assoc-in [:gradient :start] hex)
+                 (assoc-in [:alpha :base] hex)
+                 (assoc-in [:delta :color1] hex)
+                 (assoc-in [:theme-generator :base] hex)
+                 (assoc-in [:contrast :bg] hex)
+                 (assoc-in [:harmony :base] hex)
+                 (update :palette #(with-palette-colors (assoc % :base hex))))))))
+
+(defn color-input
+  "Paired native color swatch, editable monospace hex text input, and optional
+   copy button. Keeps local draft state while typing so partial edits preserve
+   cursor position without breaking downstream color math."
+  [{:keys [value]}]
+  (let [canonical (str/lower-case value)
+        draft (r/atom (.toUpperCase canonical))
+        last-value (r/atom canonical)
+        invalid? (r/atom false)]
+    (fn [{:keys [id value on-change label copy?]
+          :or {copy? true}}]
+      (let [canonical (str/lower-case value)
+            upper-hex (.toUpperCase canonical)]
+        (when (not= canonical @last-value)
+          (reset! last-value canonical)
+          (reset! draft upper-hex)
+          (reset! invalid? false))
+        (let [field-name (some-> label (str/replace #":\s*$" ""))
+              commit-draft! (fn [raw]
+                              (reset! draft raw)
+                              (if-let [normalized (normalize-hex raw)]
+                                (do
+                                  (reset! invalid? false)
+                                  (when (not= normalized @last-value)
+                                    (reset! last-value normalized)
+                                    (on-change normalized)))
+                                (reset! invalid? true)))
+              revert-draft! (fn []
+                              (reset! draft upper-hex)
+                              (reset! invalid? false))]
+          [:div.color-input {:class (when @invalid? "color-input--invalid")}
+           [:input.color-input__swatch
+            {:type "color"
+             :value canonical
+             :aria-label (str (or field-name "Color") " color picker")
+             :on-change (fn [e]
+                          (let [v (str/lower-case (-> e .-target .-value))]
+                            (reset! last-value v)
+                            (reset! draft (.toUpperCase v))
+                            (reset! invalid? false)
+                            (on-change v)))}]
+           [:input.color-input__hex
+            {:id id
+             :type "text"
+             :value @draft
+             :spell-check false
+             :auto-complete "off"
+             :placeholder "#3498DB"
+             :aria-invalid (when @invalid? "true")
+             :on-change #(commit-draft! (-> % .-target .-value))
+             :on-blur (fn []
+                        (if-let [normalized (normalize-hex @draft)]
+                          (do
+                            (reset! draft (.toUpperCase normalized))
+                            (reset! invalid? false))
+                          (revert-draft!)))
+             :on-key-down (fn [e]
+                            (case (.-key e)
+                              "Escape" (do
+                                         (.preventDefault e)
+                                         (revert-draft!))
+                              "Enter" (if-let [normalized (normalize-hex @draft)]
+                                        (do
+                                          (reset! draft (.toUpperCase normalized))
+                                          (reset! invalid? false))
+                                        (revert-draft!))
+                              nil))}]
+           (when copy?
+             [:button.color-input__copy
+              {:type "button"
+               :on-click #(copy-to-clipboard upper-hex)
+               :title (str "Copy " upper-hex)
+               :aria-label (str "Copy " (or field-name "color") " hex value")}
+              (:clipboard icons)])])))))
+
 (defn color-picker-section []
   (let [hex @color-picker-cursor
         rgb (color/->rgb hex)
@@ -251,20 +360,9 @@
       [:div.color-picker-grid
        [:div
         [labeled-field {:id "picker-color" :label "Pick a color:"}
-         [:input {:type "color"
-                  :value hex
-                  :on-change (fn [e]
-                               (let [v (-> e .-target .-value)]
-                                 (swap! state (fn [m]
-                                                (-> m
-                                                    (assoc :color-picker v)
-                                                    (assoc-in [:blend :base] v)
-                                                    (assoc-in [:tst :base] v)
-                                                    (assoc-in [:gradient :start] v)
-                                                    (assoc-in [:alpha :base] v)
-                                                    (assoc-in [:harmony :base] v)
-                                                    (assoc-in [:theme-generator :base] v)
-                                                    (assoc-in [:contrast :bg] v))))))}]]
+         [color-input {:value hex
+                       :label "Pick a color:"
+                       :on-change cascade-base-color!}]]
         [format-selector]]
 
        [:div.color-display {:style {:background-color hex :color text-color}}
@@ -576,16 +674,24 @@
                       "Not a valid color")]
            [:span "Try HEX, RGB, RGBA, HSL, HSV, OKLAB, or OKLCH."]])]]
       (when result
-        [:div.converter-output-grid
-         [converter-output "HEX" (.toUpperCase hex)]
-         [converter-output "RGB" (format-rgb rgb)]
-         [converter-output "RGBA" (format-rgba rgba)]
-         [converter-output "HSL" (format-hsl hsl)]
-         [converter-output "HSV" (format-hsv hsv)]
-         [converter-output "OKLAB" (format-oklab oklab)]
-         [converter-output "OKLCH" (format-oklch oklch)]
-         [converter-output "CSS var"
-          (str "--color: " (.toUpperCase hex) ";")]])]]))
+        [:<>
+         [:div.converter-output-grid
+          [converter-output "HEX" (.toUpperCase hex)]
+          [converter-output "RGB" (format-rgb rgb)]
+          [converter-output "RGBA" (format-rgba rgba)]
+          [converter-output "HSL" (format-hsl hsl)]
+          [converter-output "HSV" (format-hsv hsv)]
+          [converter-output "OKLAB" (format-oklab oklab)]
+          [converter-output "OKLCH" (format-oklch oklch)]
+          [converter-output "CSS var"
+           (str "--color: " (.toUpperCase hex) ";")]]
+         [:div.converter-actions
+          [:button.btn.btn-primary
+           {:type "button"
+            :on-click (fn []
+                        (cascade-base-color! hex)
+                        (show-toast! (str "Applied " (.toUpperCase hex) " to all tools")))}
+           (:zap icons) "Apply to all tools"]]])]]))
 
 (defn blending-section []
   (let [{:keys [base overlay]} @blend-cursor
@@ -597,11 +703,13 @@
      [:div.card
       [:div.blend-controls
        [labeled-field {:id "blend-base-color" :label "Base Color:"}
-        [:input {:type "color" :value base
-                 :on-change #(swap! state assoc-in [:blend :base] (-> % .-target .-value))}]]
+        [color-input {:value base
+                      :label "Base Color:"
+                      :on-change #(swap! state assoc-in [:blend :base] %)}]]
        [labeled-field {:id "blend-overlay-color" :label "Overlay Color:"}
-        [:input {:type "color" :value overlay
-                 :on-change #(swap! state assoc-in [:blend :overlay] (-> % .-target .-value))}]]]
+        [color-input {:value overlay
+                      :label "Overlay Color:"
+                      :on-change #(swap! state assoc-in [:blend :overlay] %)}]]]
       [:div.blend-results
        [:div.blend-item
         [:h4 "Multiply"]
@@ -626,8 +734,9 @@
      [:h2 (:grid icons) "Tints, Shades & Tones"]
      [:div.card
       [labeled-field {:id "tst-base-color" :label "Base Color:"}
-       [:input {:type "color" :value base
-                :on-change #(swap! state assoc-in [:tst :base] (-> % .-target .-value))}]]
+       [color-input {:value base
+                     :label "Base Color:"
+                     :on-change #(swap! state assoc-in [:tst :base] %)}]]
       [:div.tst-grid
        (doall
         (for [[title label colors] [["Tints (Lighter)" "tint" tints]
@@ -658,11 +767,13 @@
      [:div.card
       [:div.gradient-controls
        [labeled-field {:id "gradient-start-color" :label "Start Color:"}
-        [:input {:type "color" :value start
-                 :on-change #(swap! state assoc-in [:gradient :start] (-> % .-target .-value))}]]
+        [color-input {:value start
+                      :label "Start Color:"
+                      :on-change #(swap! state assoc-in [:gradient :start] %)}]]
        [labeled-field {:id "gradient-end-color" :label "End Color:"}
-        [:input {:type "color" :value end
-                 :on-change #(swap! state assoc-in [:gradient :end] (-> % .-target .-value))}]]
+        [color-input {:value end
+                      :label "End Color:"
+                      :on-change #(swap! state assoc-in [:gradient :end] %)}]]
        [labeled-field {:id "gradient-steps" :label "Steps:"}
         [:input {:type "range" :min 3 :max 20 :value steps
                  :aria-valuetext (str steps " steps")
@@ -693,16 +804,18 @@
      [:div.card
       [:div.alpha-controls
        [labeled-field {:id "alpha-base-color" :label "Base Color:"}
-        [:input {:type "color" :value base
-                 :on-change #(swap! state assoc-in [:alpha :base] (-> % .-target .-value))}]]
+        [color-input {:value base
+                      :label "Base Color:"
+                      :on-change #(swap! state assoc-in [:alpha :base] %)}]]
        [labeled-field {:id "alpha-base-opacity" :label "Base Opacity:"}
         [:input {:type "range" :min 0 :max 100 :value alpha-base
                  :aria-valuetext (str alpha-base "% opacity")
                  :on-change #(swap! state assoc-in [:alpha :alpha-base] (js/parseInt (-> % .-target .-value)))}]
         [:span (.toFixed a-base 2)]]
        [labeled-field {:id "alpha-overlay-color" :label "Overlay Color:"}
-        [:input {:type "color" :value overlay
-                 :on-change #(swap! state assoc-in [:alpha :overlay] (-> % .-target .-value))}]]
+        [color-input {:value overlay
+                      :label "Overlay Color:"
+                      :on-change #(swap! state assoc-in [:alpha :overlay] %)}]]
        [labeled-field {:id "alpha-overlay-opacity" :label "Overlay Opacity:"}
         [:input {:type "range" :min 0 :max 100 :value alpha-overlay
                  :aria-valuetext (str alpha-overlay "% opacity")
@@ -738,11 +851,13 @@
      [:div.card
       [:div.delta-controls
        [labeled-field {:id "delta-color-1" :label "Color 1:"}
-        [:input {:type "color" :value color1
-                 :on-change #(swap! state assoc-in [:delta :color1] (-> % .-target .-value))}]]
+        [color-input {:value color1
+                      :label "Color 1:"
+                      :on-change #(swap! state assoc-in [:delta :color1] %)}]]
        [labeled-field {:id "delta-color-2" :label "Color 2:"}
-        [:input {:type "color" :value color2
-                 :on-change #(swap! state assoc-in [:delta :color2] (-> % .-target .-value))}]]]
+        [color-input {:value color2
+                      :label "Color 2:"
+                      :on-change #(swap! state assoc-in [:delta :color2] %)}]]]
       [:div.delta-result
        [:h3 "Delta E (CIE76)"]
        [:div.delta-value (.toFixed de 2)]
@@ -850,10 +965,9 @@
      [:div.card
       [:div.theme-controls
        [labeled-field {:id "theme-brand-color" :label "Brand Color:"}
-        [:input {:type "color" :value base
-                 :on-change #(swap! state assoc-in
-                                    [:theme-generator :base]
-                                    (-> % .-target .-value))}]]
+        [color-input {:value base
+                      :label "Brand Color:"
+                      :on-change #(swap! state assoc-in [:theme-generator :base] %)}]]
        [labeled-field {:id "theme-mode" :label "Mode:"}
         [:select {:value mode
                   :on-change #(swap! state assoc-in
@@ -937,13 +1051,13 @@
      [:div.card
       [:div.contrast-controls
        [labeled-field {:id "contrast-background" :label "Background:"}
-        [:input {:type "color" :value bg
-                 :on-change #(swap! state assoc-in [:contrast :bg] (-> % .-target .-value))}]
-        [copyable-color bg]]
+        [color-input {:value bg
+                      :label "Background:"
+                      :on-change #(swap! state assoc-in [:contrast :bg] %)}]]
        [labeled-field {:id "contrast-foreground" :label "Foreground:"}
-        [:input {:type "color" :value fg
-                 :on-change #(swap! state assoc-in [:contrast :fg] (-> % .-target .-value))}]
-        [copyable-color fg]]]
+        [color-input {:value fg
+                      :label "Foreground:"
+                      :on-change #(swap! state assoc-in [:contrast :fg] %)}]]]
       [:div.contrast-result
        [:div.contrast-ratio-display
         [:div.contrast-ratio-value (str ratio ":1")]]
@@ -973,8 +1087,9 @@
      [:h2 (:aperture icons) "Color Harmony"]
      [:div.card
       [labeled-field {:id "harmony-base-color" :label "Base Color:"}
-       [:input {:type "color" :value base
-                :on-change #(swap! state assoc-in [:harmony :base] (-> % .-target .-value))}]]
+       [color-input {:value base
+                     :label "Base Color:"
+                     :on-change #(swap! state assoc-in [:harmony :base] %)}]]
       [:div.harmony-grid
        [:div.harmony-section
         [:h4 "Complementary"]
@@ -1016,11 +1131,11 @@
      [:div.card
       [:div.palette-controls
        [labeled-field {:id "palette-base-color" :label "Base Color:"}
-        [:input {:type "color" :value base
-                 :on-change (fn [e]
-                              (let [v (-> e .-target .-value)]
-                                (swap! state update :palette
-                                       #(with-palette-colors (assoc % :base v)))))}]]
+        [color-input {:value base
+                      :label "Base Color:"
+                      :on-change (fn [v]
+                                   (swap! state update :palette
+                                          #(with-palette-colors (assoc % :base v))))}]]
        [labeled-field {:id "palette-strategy" :label "Strategy:"}
         [:select {:value strategy
                   :on-change (fn [e]

@@ -460,6 +460,7 @@ main.container {
 
 .input-group {
   margin-bottom: 1.25rem;
+  min-width: 0;
 }
 
 .input-group label {
@@ -483,6 +484,116 @@ main.container {
 
 .input-group input[type="color"]:hover {
   border-color: var(--border-accent);
+}
+
+.color-input {
+  display: flex;
+  align-items: stretch;
+  height: 44px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  overflow: hidden;
+  transition:
+    border-color 0.2s var(--ease-out),
+    background-color 0.2s var(--ease-out);
+}
+
+.color-input:hover {
+  border-color: var(--border-accent);
+}
+
+.color-input:focus-within {
+  border-color: var(--accent);
+}
+
+.color-input--invalid,
+.color-input--invalid:hover,
+.color-input--invalid:focus-within {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.input-group input[type="color"].color-input__swatch {
+  width: 42px;
+  min-width: 42px;
+  max-width: 42px;
+  height: 100%;
+  padding: 4px;
+  border: none;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  flex: 0 0 42px;
+}
+
+.input-group input[type="color"].color-input__swatch:hover {
+  border-color: var(--border);
+}
+
+.input-group input[type="color"].color-input__swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.input-group input[type="color"].color-input__swatch::-webkit-color-swatch {
+  border: 1px solid var(--border);
+  border-radius: 1px;
+}
+
+.input-group input[type="color"].color-input__swatch::-moz-color-swatch {
+  border: 1px solid var(--border);
+  border-radius: 1px;
+}
+
+.color-input__hex {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0 0.75rem;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.color-input__hex:focus {
+  outline: none;
+}
+
+.color-input__hex:focus-visible,
+.input-group .color-input__swatch:focus-visible,
+.color-input__copy:focus-visible {
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+.color-input__copy {
+  width: 40px;
+  min-width: 40px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--border);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition:
+    color 0.15s var(--ease-out),
+    background-color 0.15s var(--ease-out);
+}
+
+.color-input__copy:hover {
+  color: var(--text-primary);
+  background: var(--accent-glow);
+}
+
+.color-input__copy svg {
+  width: 16px;
+  height: 16px;
 }
 
 .input-group input[type="range"] {
@@ -852,6 +963,12 @@ main.container {
   width: 16px;
   height: 16px;
   color: var(--text-muted);
+}
+
+.converter-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
 }
 
 /* ---- Blending Section ---- */
