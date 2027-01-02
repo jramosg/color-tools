@@ -1772,11 +1772,99 @@
   (testing "Gradient with different color spaces"
     (is (= 10 (count (sut/gradient ["#ff0000" "#0000ff"] 10 :rgb))))
     (is (= 10 (count (sut/gradient ["#ff0000" "#0000ff"] 10 :hsl))))
-    (is (= 10 (count (sut/gradient ["#ff0000" "#0000ff"] 10 :hsv))))))
+    (is (= 10 (count (sut/gradient ["#ff0000" "#0000ff"] 10 :hsv))))
+    (is (= 10 (count (sut/gradient ["#ff0000" "#0000ff"] 10 :oklab))))
+    (is (= 10 (count (sut/gradient ["#ff0000" "#0000ff"] 10 :oklch))))))
+
+(deftest test-oklab-oklch-interpolation
+  (testing "Interpolate blue to yellow in :oklab and :oklch"
+    (let [oklab-mid (sut/interpolate ["#0000ff" "#ffff00"] 0.5 :oklab)
+          oklch-mid (sut/interpolate ["#0000ff" "#ffff00"] 0.5 :oklch)]
+      (is (sut/valid-hex? oklab-mid))
+      (is (sut/valid-hex? oklch-mid))))
+
+  (testing "Gradients in :oklab and :oklch preserve endpoints and return types"
+    (doseq [space [:oklab :oklch]]
+      (let [hex-grad (vec (sut/gradient ["#0000ff" "#ffff00"] 5 space))
+            color-grad (vec (sut/gradient [(sut/color "#0000ff")
+                                           (sut/color "#ffff00")]
+                                          5 space))
+            vec-grad (vec (sut/gradient [[0 0 255] [255 255 0]] 5 space))]
+        (is (= 5 (count hex-grad)))
+        (is (every? sut/valid-hex? hex-grad))
+        (is (= "#0000ff" (first hex-grad)))
+        (is (= "#ffff00" (last hex-grad)))
+        (is (every? sut/color? color-grad))
+        (is (every? sut/valid-rgb? vec-grad)))))
+
+  (testing "Hue modes in :oklch, :hsl, and :hsv"
+    (let [shorter (vec (sut/gradient ["#ff0000" "#00ff00"] 5 :oklch :shorter))
+          longer (vec (sut/gradient ["#ff0000" "#00ff00"] 5 :oklch :longer))
+          increasing (vec (sut/gradient ["#ff0000" "#00ff00"] 5 :oklch :increasing))
+          decreasing (vec (sut/gradient ["#ff0000" "#00ff00"] 5 :oklch :decreasing))
+          [_ _ h-short] (sut/rgb->oklch (sut/->rgb (nth shorter 2)))
+          [_ _ h-long] (sut/rgb->oklch (sut/->rgb (nth longer 2)))]
+      (is (= 5 (count shorter) (count longer)))
+      (is (not= shorter longer))
+      ;; Red (~29 deg) to green (~142 deg): shorter goes via yellow (~86 deg),
+      ;; longer sweeps around via blue/purple (~266 deg).
+      (is (< 50 h-short 120))
+      (is (< 220 h-long 310))
+      (is (= shorter increasing))
+      (is (= longer decreasing))
+      ;; Default and nil hue-mode match :shorter
+      (is (= shorter (vec (sut/gradient ["#ff0000" "#00ff00"] 5 :oklch))))
+      (is (= shorter (vec (sut/gradient ["#ff0000" "#00ff00"] 5 :oklch nil)))))
+
+    (doseq [space [:hsl :hsv]]
+      (let [shorter (vec (sut/gradient ["#ff0000" "#00ff00"] 5 space :shorter))
+            longer (vec (sut/gradient ["#ff0000" "#00ff00"] 5 space :longer))
+            increasing (vec (sut/gradient ["#ff0000" "#00ff00"] 5 space :increasing))
+            decreasing (vec (sut/gradient ["#ff0000" "#00ff00"] 5 space :decreasing))]
+        (is (not= shorter longer))
+        (is (= shorter increasing))
+        (is (= longer decreasing)))))
+
+  (testing "Achromatic endpoint carries forward chromatic hue in :oklch"
+    (let [[_ _ blue-hue] (sut/rgb->oklch [0 0 255])]
+      (doseq [pair [["#808080" "#0000ff"] ["#0000ff" "#808080"]]
+              mode [:shorter :longer :increasing :decreasing]]
+        (let [steps (vec (sut/gradient pair 7 :oklch mode))
+              inner (subvec steps 1 6)]
+          (doseq [hex inner]
+            (let [[_ c h] (sut/rgb->oklch (sut/->rgb hex))
+                  delta (min (Math/abs (- h blue-hue))
+                             (- 360.0 (Math/abs (- h blue-hue))))]
+              (is (pos? c))
+              (is (< delta 2.0)
+                  (str "Expected constant blue hue for " pair " " mode
+                       ", got " h " vs " blue-hue)))))))
+    (testing "Gray to gray stays neutral in :oklch"
+      (doseq [hex (sut/gradient ["#000000" "#ffffff"] 5 :oklch)]
+        (let [[r g b] (sut/->rgb hex)]
+          (is (= r g b))))))
+
+  (testing "Unsupported color space or hue mode throws ex-info"
+    (is (thrown-with-msg?
+         #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo)
+         #"Unsupported color space"
+         (sut/interpolate ["#ff0000" "#0000ff"] 0.5 :lab)))
+    (is (thrown-with-msg?
+         #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo)
+         #"Unsupported hue mode"
+         (sut/interpolate ["#ff0000" "#0000ff"] 0.5 :oklch :nearest)))
+    (is (thrown-with-msg?
+         #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo)
+         #"Unsupported color space"
+         (sut/gradient ["#ff0000" "#0000ff"] 1 :lab)))
+    (is (thrown-with-msg?
+         #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo)
+         #"Unsupported hue mode"
+         (sut/gradient ["#ff0000" "#0000ff"] 1 :rgb :nearest)))))
 
 (deftest single-step-palette-test
   (testing "One-step gradients return the first stop"
-    (doseq [space [:rgb :hsl :hsv]]
+    (doseq [space [:rgb :hsl :hsv :oklab :oklch]]
       (is (= ["#3498db"] (vec (sut/gradient ["#3498db" "#e74c3c"]
                                             1 space)))))
     (is (= ["#000066"] (vec (sut/monochromatic "#0000ff" 1))))

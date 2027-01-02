@@ -75,7 +75,7 @@
     :converter {:input default-converter-input :format "auto"}
     :blend {:base default-color :overlay "#ff0000"}
     :tst {:base default-color}
-    :gradient {:start default-color :end "#0000ff" :steps 10 :space "rgb"}
+    :gradient {:start default-color :end "#0000ff" :steps 10 :space "rgb" :hue-mode "shorter"}
     :alpha {:base "#ffffff" :overlay default-color :alpha-base 100 :alpha-overlay 50}
     :delta {:color1 "#ff0000" :color2 "#fe0101"}
     :kelvin {:temp 6500}
@@ -651,8 +651,11 @@
                                 colors))]]))]]]))
 
 (defn gradient-section []
-  (let [{:keys [start end steps space]} @gradient-cursor
-        gradient (color/gradient [start end] steps (keyword space))]
+  (let [{:keys [start end steps space hue-mode]} @gradient-cursor
+        space-kw (keyword space)
+        polar? (contains? #{:hsl :hsv :oklch} space-kw)
+        hue-mode-kw (keyword (or hue-mode "shorter"))
+        gradient (color/gradient [start end] steps space-kw hue-mode-kw)]
     [:section.section
      [:h2 (:activity icons) "Interpolation & Gradients"]
      [:div.card
@@ -673,7 +676,17 @@
                   :on-change #(swap! state assoc-in [:gradient :space] (-> % .-target .-value))}
          [:option {:value "rgb"} "RGB"]
          [:option {:value "hsl"} "HSL"]
-         [:option {:value "hsv"} "HSV"]]]]
+         [:option {:value "hsv"} "HSV"]
+         [:option {:value "oklab"} "Oklab"]
+         [:option {:value "oklch"} "OKLCh"]]]
+       (when polar?
+         [labeled-field {:id "gradient-hue-mode" :label "Hue Mode:"}
+          [:select {:value (or hue-mode "shorter")
+                    :on-change #(swap! state assoc-in [:gradient :hue-mode] (-> % .-target .-value))}
+           [:option {:value "shorter"} "Shorter"]
+           [:option {:value "longer"} "Longer"]
+           [:option {:value "increasing"} "Increasing"]
+           [:option {:value "decreasing"} "Decreasing"]]])]
       [:div.gradient-display
        (doall (map-indexed (fn [i c]
                              ^{:key i}
