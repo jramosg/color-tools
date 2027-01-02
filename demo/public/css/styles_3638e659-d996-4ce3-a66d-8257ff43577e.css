@@ -191,6 +191,9 @@ body {
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+html[data-theme-ready] body {
   transition:
     background-color 0.35s,
     color 0.35s;
@@ -1912,6 +1915,9 @@ main.container {
   z-index: 999;
   pointer-events: none;
   white-space: nowrap;
+  max-width: calc(100vw - 2rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
   animation: toast-in 0.25s var(--ease-out);
 }
 

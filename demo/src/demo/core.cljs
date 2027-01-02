@@ -12,20 +12,38 @@
 ;; Theme
 (defonce theme (r/atom "light"))
 
+(defn- valid-theme [v]
+  (when (or (= v "light") (= v "dark"))
+    v))
+
+(defn- read-stored-theme []
+  (try
+    (valid-theme (js/localStorage.getItem "color-tools-theme"))
+    (catch :default _ nil)))
+
+(defn- resolve-theme []
+  (or (valid-theme (.getAttribute js/document.documentElement "data-theme"))
+      (read-stored-theme)
+      (let [os-dark? (and js/window.matchMedia
+                          (.-matches (js/matchMedia "(prefers-color-scheme: dark)")))]
+        (if os-dark? "dark" "light"))))
+
 (defn init-theme!
   "Stored choice first, then the OS preference, light by default (as on
   jonramos.dev)."
   []
-  (let [stored (js/localStorage.getItem "color-tools-theme")
-        os-dark? (.-matches (js/matchMedia "(prefers-color-scheme: dark)"))
-        preferred (or stored (if os-dark? "dark" "light"))]
+  (let [preferred (resolve-theme)]
     (reset! theme preferred)
-    (.setAttribute js/document.documentElement "data-theme" preferred)))
+    (.setAttribute js/document.documentElement "data-theme" preferred)
+    (js/requestAnimationFrame
+     #(.setAttribute js/document.documentElement "data-theme-ready" ""))))
 
 (defn toggle-theme! []
   (let [next-theme (if (= @theme "dark") "light" "dark")]
     (reset! theme next-theme)
-    (js/localStorage.setItem "color-tools-theme" next-theme)
+    (try
+      (js/localStorage.setItem "color-tools-theme" next-theme)
+      (catch :default _ nil))
     (.setAttribute js/document.documentElement "data-theme" next-theme)))
 
 (defn theme-toggle []
@@ -165,18 +183,27 @@
   (reset! toast msg)
   (reset! toast-timeout (js/setTimeout #(reset! toast nil) 1800)))
 
-(defn copy-to-clipboard [text]
-  (-> (js/navigator.clipboard.writeText text)
-      (.then #(show-toast! (str "Copied " text)))
-      (.catch (fn [_]
-                ;; fallback for non-HTTPS
-                (let [el (js/document.createElement "textarea")]
-                  (set! (.-value el) text)
-                  (.appendChild js/document.body el)
-                  (.select el)
-                  (js/document.execCommand "copy")
-                  (.removeChild js/document.body el)
-                  (show-toast! (str "Copied " text)))))))
+(defn- copy-toast-message [text label]
+  (cond
+    (and (string? label) (not (str/blank? label))) (str "Copied " label)
+    (re-find #"[\r\n]" (str text)) "Copied to clipboard"
+    :else (str "Copied " text)))
+
+(defn copy-to-clipboard
+  ([text] (copy-to-clipboard text nil))
+  ([text label]
+   (let [msg (copy-toast-message text label)]
+     (-> (js/navigator.clipboard.writeText text)
+         (.then #(show-toast! msg))
+         (.catch (fn [_]
+                   ;; fallback for non-HTTPS
+                   (let [el (js/document.createElement "textarea")]
+                     (set! (.-value el) text)
+                     (.appendChild js/document.body el)
+                     (.select el)
+                     (js/document.execCommand "copy")
+                     (.removeChild js/document.body el)
+                     (show-toast! msg))))))))
 
 (defn- swatch-button
   [attrs & children]
@@ -923,7 +950,7 @@
               [:code.theme-scale__hex (.toUpperCase hex)]])))]]
       [:div.palette-export
        [:button.btn.btn-primary
-        {:on-click #(copy-to-clipboard (css-vars-text tokens))}
+        {:on-click #(copy-to-clipboard (css-vars-text tokens) "CSS variables")}
         (:clipboard icons) "Copy CSS Variables"]]]]))
 
 (defn contrast-section []
@@ -1063,8 +1090,10 @@
                   colors))]
          [:div.palette-export
           [:button.btn.btn-secondary
-           {:on-click #(copy-to-clipboard
-                        (str/join "\n" (map (fn [c] (.toUpperCase c)) colors)))}
+           {:on-click #(let [n (cljs.core/count colors)]
+                         (copy-to-clipboard
+                          (str/join "\n" (map (fn [c] (.toUpperCase c)) colors))
+                          (str n (if (= n 1) " color" " colors"))))}
            (:clipboard icons) "Copy All"]]])]]))
 
 (def nav-items
