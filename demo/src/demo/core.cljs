@@ -182,12 +182,36 @@
   [attrs & children]
   (into [:button (merge {:type "button"} attrs)] children))
 
+(defn- trim-decimal [n decimals]
+  (-> (.toFixed n decimals)
+      (str/replace #"\.?0+$" "")))
+
+(defn- round-channel [n]
+  (-> n (max 0) (min 255) js/Math.round))
+
+(defn- format-rgb [rgb]
+  (let [[r g b] (mapv round-channel rgb)]
+    (str "rgb(" r ", " g ", " b ")")))
+
+(defn- format-rgba [rgba]
+  (let [[r g b] (mapv round-channel (take 3 rgba))
+        a (or (nth rgba 3 nil) 1)]
+    (str "rgba(" r ", " g ", " b ", " (trim-decimal a 3) ")")))
+
+(defn- format-hsl [hsl]
+  (let [[h s l] (color/round-coords hsl {:decimal-places 2})]
+    (str "hsl(" h ", " s "%, " l "%)")))
+
+(defn- format-hsv [hsv]
+  (let [[h s v] (color/round-coords hsv {:decimal-places 2})]
+    (str "hsv(" h ", " s "%, " v "%)")))
+
 (defn copyable-color [color-val]
   (let [format @format-cursor
-        hex (if (string? color-val) color-val (color/->hex color-val))
+        rgba (color/->rgba color-val)
+        hex (color/->hex color-val)
         display-text (if (= format "rgba")
-                       (let [rgba (color/->rgba hex)]
-                         (str "rgba(" (nth rgba 0) ", " (nth rgba 1) ", " (nth rgba 2) ", " (or (nth rgba 3) 1) ")"))
+                       (format-rgba rgba)
                        (.toUpperCase hex))
         text-color (color/get-contrast-text hex)]
     [:button.copyable-color
@@ -279,10 +303,10 @@
          [:code (str "rgb(" (first rgb) ", " (second rgb) ", " (last rgb) ")")]]
         [:div.conversion-item
          [:strong "HSL"]
-         [:code (str "hsl(" h "°, " s "%, " l "%)")]]
+         [:code (str "hsl(" h ", " s "%, " l "%)")]]
         [:div.conversion-item
          [:strong "HSV"]
-         [:code (str "hsv(" hsv-h "°, " hsv-s "%, " v "%)")]]
+         [:code (str "hsv(" hsv-h ", " hsv-s "%, " v "%)")]]
         [:div.conversion-item
          [:strong "OKLAB"]
          [:code (format-oklab (color/rgb->oklab rgb))]]
@@ -472,26 +496,6 @@
       (catch :default _
         nil))))
 
-(defn- trim-decimal [n decimals]
-  (-> (.toFixed n decimals)
-      (str/replace #"\.?0+$" "")))
-
-(defn- format-rgb [rgb]
-  (let [[r g b] (color/round-coords rgb {:decimal-places 4})]
-    (str "rgb(" r ", " g ", " b ")")))
-
-(defn- format-rgba [rgba]
-  (let [[r g b a] (color/round-coords rgba {:decimal-places 4})]
-    (str "rgba(" r ", " g ", " b ", " (trim-decimal a 3) ")")))
-
-(defn- format-hsl [hsl]
-  (let [[h s l] (color/round-coords hsl {:decimal-places 2})]
-    (str "hsl(" h "°, " s "%, " l "%)")))
-
-(defn- format-hsv [hsv]
-  (let [[h s v] (color/round-coords hsv {:decimal-places 2})]
-    (str "hsv(" h "°, " s "%, " v "%)")))
-
 (defn- converter-output [label value]
   [:button.converter-output
    {:type "button"
@@ -502,22 +506,28 @@
    [:code.converter-output__value value]
    [:span.converter-output__icon (:clipboard icons)]])
 
-(defn- converter-bar [label value max-val color-val]
-  (let [pct (* 100 (/ value max-val))]
-    [:div.converter-channel
-     [:div.converter-channel__meta
-      [:span label]
-      [:strong (trim-decimal value 1)]]
-     [:div.converter-channel__track
-      [:div.converter-channel__fill
-       {:style {:width (str pct "%") :background color-val}}]]]))
+(defn- converter-bar
+  ([label value max-val color-val]
+   (converter-bar label value max-val color-val ""))
+  ([label value max-val color-val suffix]
+   (let [pct (* 100 (/ value max-val))]
+     [:div.converter-channel
+      [:div.converter-channel__meta
+       [:span label]
+       [:strong (str (trim-decimal value 1) suffix)]]
+      [:div.converter-channel__track
+       [:div.converter-channel__fill
+        {:style {:width (str pct "%") :background color-val}}]]])))
 
 (defn converter-section []
   (let [{:keys [input format]} @converter-cursor
         result (parse-color-input input format)
-        {:keys [hex rgb rgba hsl hsv oklab oklch clamped? contrast source]} result
+        {:keys [hex rgb rgba hsl hsv oklab oklch clamped? source]} result
         [r g b] rgb
-        [h s l] hsl]
+        [h s l] hsl
+        alpha (or (nth rgba 3 nil) 1)
+        alpha-pct (* 100 alpha)
+        css-var-val (if (< alpha 1) (format-rgba rgba) (.toUpperCase hex))]
     [:section.section.converter-section
      [:h2 (:repeat icons) "Color Format Converter"]
      [:div.card.converter-card
@@ -557,19 +567,22 @@
         (if result
           [:<>
            [:div.converter-preview
-            {:style {:background hex :color contrast}}
-            [:span.converter-preview__source (str "Detected " source)]
-            [:strong (.toUpperCase hex)]
-            [:small (format-rgb rgb)]
-            (when clamped?
-              [:small "Outside sRGB: channels clamped"])]
+            [:div.converter-preview__fill
+             {:style {:background (format-rgba rgba)}}]
+            [:div.converter-preview__meta
+             [:span.converter-preview__source (str "Detected " source)]
+             [:strong (.toUpperCase hex)]
+             [:small (format-rgb rgb)]
+             (when clamped?
+               [:small "Outside sRGB: channels clamped"])]]
            [:div.converter-channels
             [converter-bar "R" r 255 "#f87171"]
             [converter-bar "G" g 255 "#34d399"]
             [converter-bar "B" b 255 "#60a5fa"]
             [converter-bar "Hue" h 360 hex]
             [converter-bar "Sat" s 100 hex]
-            [converter-bar "Light" l 100 hex]]]
+            [converter-bar "Light" l 100 hex]
+            [converter-bar "Alpha" alpha-pct 100 hex "%"]]]
           [:div.converter-error
            [:strong (if (str/blank? input)
                       "Paste a color to convert"
@@ -585,7 +598,7 @@
          [converter-output "OKLAB" (format-oklab oklab)]
          [converter-output "OKLCH" (format-oklch oklch)]
          [converter-output "CSS var"
-          (str "--color: " (.toUpperCase hex) ";")]])]]))
+          (str "--color: " css-var-val ";")]])]]))
 
 (defn blending-section []
   (let [{:keys [base overlay]} @blend-cursor
@@ -684,7 +697,9 @@
   (let [{:keys [base overlay alpha-base alpha-overlay]} @alpha-cursor
         a-base (/ alpha-base 100.0)
         a-overlay (/ alpha-overlay 100.0)
-        result (color/alpha-blend (color/with-alpha base a-base) (color/with-alpha overlay a-overlay))
+        base-color (color/with-alpha base a-base)
+        overlay-color (color/with-alpha overlay a-overlay)
+        result (color/alpha-blend base-color overlay-color)
         [_r _g _b a] (color/->rgba result)
         res-hex (color/->hex result)
         res-alpha (or a 1.0)]
@@ -713,17 +728,17 @@
         [:h4 "Base Color"]
         [:div.alpha-swatch
          [:div.alpha-swatch-inner {:style {:background base :opacity a-base}}]]
-        [copyable-color base]]
+        [copyable-color base-color]]
        [:div.alpha-preview
         [:h4 "Overlay Color"]
         [:div.alpha-swatch
          [:div.alpha-swatch-inner {:style {:background overlay :opacity a-overlay}}]]
-        [copyable-color overlay]]
+        [copyable-color overlay-color]]
        [:div.alpha-preview
         [:h4 "Result"]
         [:div.alpha-swatch
          [:div.alpha-swatch-inner {:style {:background res-hex :opacity res-alpha}}]]
-        [copyable-color res-hex]]]]]))
+        [copyable-color result]]]]]))
 
 (defn delta-section []
   (let [{:keys [color1 color2]} @delta-cursor
