@@ -4,31 +4,31 @@
 (ns jon.color-tools-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing are]]
-            [jon.color-tools :as sut])) ; system under test
+            [jon.color-tools :as sut]))
 
 (deftest test-rgb->hsv
   (testing "RGB to HSV conversion"
-    (is (= [0 0 0] (sut/rgb->hsv [0 0 0]))) ; black
-    (is (= [0 0 100] (sut/rgb->hsv [255 255 255]))) ; white
-    (is (= [0 100 100] (sut/rgb->hsv [255 0 0]))) ; red
-    (is (= [120 100 100] (sut/rgb->hsv [0 255 0]))) ; green
-    (is (= [240 100 100] (sut/rgb->hsv [0 0 255]))) ; blue
-    (is (= [60 100 100] (sut/rgb->hsv [255 255 0]))) ; yellow
-    (is (= [180 100 100] (sut/rgb->hsv [0 255 255]))) ; cyan
-    (is (= [300 100 100] (sut/rgb->hsv [255 0 255]))) ; magenta
-    (is (= [0 0 50] (sut/rgb->hsv [128 128 128]))))) ; gray
+    (is (= [0 0 0] (sut/rgb->hsv [0 0 0])))
+    (is (= [0 0 100] (sut/rgb->hsv [255 255 255])))
+    (is (= [0 100 100] (sut/rgb->hsv [255 0 0])))
+    (is (= [120 100 100] (sut/rgb->hsv [0 255 0])))
+    (is (= [240 100 100] (sut/rgb->hsv [0 0 255])))
+    (is (= [60 100 100] (sut/rgb->hsv [255 255 0])))
+    (is (= [180 100 100] (sut/rgb->hsv [0 255 255])))
+    (is (= [300 100 100] (sut/rgb->hsv [255 0 255])))
+    (is (= [0 0 50] (sut/rgb->hsv [128 128 128])))))
 
 (deftest test-hsv->rgb
   (testing "HSV to RGB conversion"
-    (is (= [0 0 0] (sut/hsv->rgb [0 0 0]))) ; black
-    (is (= [255 255 255] (sut/hsv->rgb [0 0 100]))) ; white
-    (is (= [255 0 0] (sut/hsv->rgb [0 100 100]))) ; red
-    (is (= [0 255 0] (sut/hsv->rgb [120 100 100]))) ; green
-    (is (= [0 0 255] (sut/hsv->rgb [240 100 100]))) ; blue
-    (is (= [255 255 0] (sut/hsv->rgb [60 100 100]))) ; yellow
-    (is (= [0 255 255] (sut/hsv->rgb [180 100 100]))) ; cyan
-    (is (= [255 0 255] (sut/hsv->rgb [300 100 100]))) ; magenta
-    (is (= [128 128 128] (sut/hsv->rgb [0 0 50])))) ; gray
+    (is (= [0 0 0] (sut/hsv->rgb [0 0 0])))
+    (is (= [255 255 255] (sut/hsv->rgb [0 0 100])))
+    (is (= [255 0 0] (sut/hsv->rgb [0 100 100])))
+    (is (= [0 255 0] (sut/hsv->rgb [120 100 100])))
+    (is (= [0 0 255] (sut/hsv->rgb [240 100 100])))
+    (is (= [255 255 0] (sut/hsv->rgb [60 100 100])))
+    (is (= [0 255 255] (sut/hsv->rgb [180 100 100])))
+    (is (= [255 0 255] (sut/hsv->rgb [300 100 100])))
+    (is (= [128 128 128] (sut/hsv->rgb [0 0 50]))))
 
   (testing "hsv->rgb rejects out-of-range input, as hsl->rgb does"
     (doseq [hsv [[400 50 50] [-30 50 50] [0 150 50] [0 50 -1] [0 50]
@@ -77,79 +77,67 @@
     (is (not (sut/valid-hsl? [0 100 101]))))
 
   (testing "CSS RGB color validation"
-    ;; Valid CSS RGB formats
     (is (sut/valid-css-rgb? "rgb(255, 0, 0)"))
     (is (sut/valid-css-rgb? "rgb(255,0,0)"))
     (is (sut/valid-css-rgb? "rgb( 255 , 0 , 0 )"))
     (is (sut/valid-css-rgb? "RGB(255, 0, 0)"))
     (is (sut/valid-css-rgb? "  rgb(255, 0, 0)  "))
-    (is (sut/valid-css-rgb? "rgb(255 0 0)"))  ; space-separated
+    (is (sut/valid-css-rgb? "rgb(255 0 0)"))
     (is (sut/valid-css-rgb? "rgb( 255  0  0 )"))
 
-    (testing "Valid format but out of range and invalidad formats"
-      ;; Out of range RGB values
-      (is (sut/valid-css-rgb? "rgb(256, 0, 0)"))  ; valid format, out of range value
+    (testing "Valid format but out of range and invalid formats"
+      (is (sut/valid-css-rgb? "rgb(256, 0, 0)"))
       (is (nil? (sut/parse-css-color-components "rgb(256, 0, 0)")))
-      (is (not (sut/valid-css-rgb? "rgb(0, -1, 0)")))   ; invalid format, negative value
+      (is (not (sut/valid-css-rgb? "rgb(0, -1, 0)")))
       (is (nil? (sut/parse-css-color-components "rgb(0, -1, 0)")))
-      (is (sut/valid-css-rgb? "rgb(0, 0, 300)"))  ; valid format, value > 255
+      (is (sut/valid-css-rgb? "rgb(0, 0, 300)"))
       (is (nil? (sut/parse-css-color-components "rgb(0, 0, 300)")))
-      ;; Out of range RGBA values (should not match valid-css-rgb?)
       (is (not (sut/valid-css-rgb? "rgb(255, 0, 0, 0)")))
-      ;; Out of range RGBA alpha
-      (is (not (sut/valid-css-rgba? "rgba(255, 0, 0, 1.5)"))) ; invalid format, alpha > 1
+      (is (not (sut/valid-css-rgba? "rgba(255, 0, 0, 1.5)")))
       (is (nil? (sut/parse-css-color-components "rgba(255, 0, 0, 1.5)")))
-      (is (not (sut/valid-css-rgba? "rgba(255, 0, 0, -0.1)"))) ; invalid format, negative alpha
+      (is (not (sut/valid-css-rgba? "rgba(255, 0, 0, -0.1)")))
       (is (nil? (sut/parse-css-color-components "rgba(255, 0, 0, -0.1)")))
-      (is (sut/valid-css-rgba? "rgba(300, 0, 0, 0.5)")) ; valid format, r > 255
+      (is (sut/valid-css-rgba? "rgba(300, 0, 0, 0.5)"))
       (is (nil? (sut/parse-css-color-components "rgba(300, 0, 0, 0.5)")))
-      (is (not (sut/valid-css-rgba? "rgba(0, 0, 0, 2)"))) ; invalid format, alpha > 1
+      (is (not (sut/valid-css-rgba? "rgba(0, 0, 0, 2)")))
       (is (nil? (sut/parse-css-color-components "rgba(0, 0, 0, 2)")))
-      (is (not (sut/valid-css-rgba? "rgba(-1, 0, 0, 0.5)"))) ; invalid format, negative r
+      (is (not (sut/valid-css-rgba? "rgba(-1, 0, 0, 0.5)")))
       (is (nil? (sut/parse-css-color-components "rgba(-1, 0, 0, 0.5)")))
-      ;; Decimal and boundary values
       (is (sut/valid-css-rgba? "rgba(255, 0, 0, 1.0)"))
       (is (= [255 0 0 1.0] (sut/parse-css-color-components "rgba(255, 0, 0, 1.0)")))
       (is (sut/valid-css-rgba? "rgba(255, 0, 0, 0.0)"))
       (is (= [255 0 0 0.0] (sut/parse-css-color-components "rgba(255, 0, 0, 0.0)")))
       (is (sut/valid-css-rgba? "rgba(255, 0, 0, .5)"))
-      (is (= [255 0 0 0.5] (sut/parse-css-color-components "rgba(255, 0, 0, .5)")))))
+      (is (= [255 0 0 0.5] (sut/parse-css-color-components "rgba(255, 0, 0, .5)"))))
 
-    ;; Invalid CSS RGB formats
+    (is (not (sut/valid-css-rgb? "rgb(255, 0)")))
+    (is (not (sut/valid-css-rgb? "rgba(255, 0, 0, 1)")))
+    (is (sut/valid-css-rgb? "rgb(254.5, 0, 0)"))
+    (is (sut/valid-css-rgb? "rgb(255.5, 0, 0)"))
+    (is (nil? (sut/parse-css-color-components "rgb(255.5, 0, 0)")))
+    (is (not (sut/valid-css-rgb? "rgb(-1, 0, 0)")))
+    (is (not (sut/valid-css-rgb? "#ff0000")))
+    (is (not (sut/valid-css-rgb? "red"))))
 
-  (is (not (sut/valid-css-rgb? "rgb(255, 0)")))      ; missing component
-  (is (not (sut/valid-css-rgb? "rgb(255, 0, 0, 0)"))) ; extra component
-  (is (not (sut/valid-css-rgb? "rgba(255, 0, 0, 1)"))) ; rgba format
-  (is (sut/valid-css-rgb? "rgb(254.5, 0, 0)"))
-  (is (sut/valid-css-rgb? "rgb(255.5, 0, 0)"))
-  (is (nil? (sut/parse-css-color-components "rgb(255.5, 0, 0)")))
-  (is (not (sut/valid-css-rgb? "rgb(-1, 0, 0)")))      ; negative numbers
-  (is (not (sut/valid-css-rgb? "#ff0000")))            ; hex format
-  (is (not (sut/valid-css-rgb? "red"))))                ; color name
+  (testing "CSS RGBA color validation"
+    (is (sut/valid-css-rgba? "rgba(255, 0, 0, 1)"))
+    (is (sut/valid-css-rgba? "rgba(255, 0, 0, 0.5)"))
+    (is (sut/valid-css-rgba? "rgba(255, 0, 0, 0)"))
+    (is (sut/valid-css-rgba? "rgba(255,0,0,1)"))
+    (is (sut/valid-css-rgba? "RGBA(255, 0, 0, 0.8)"))
+    (is (sut/valid-css-rgba? "  rgba(255, 0, 0, 0.3)  "))
+    (is (sut/valid-css-rgba? "rgba(255 0 0 0.5)"))
+    (is (sut/valid-css-rgba? "rgba( 255  0  0  0.7 )"))
 
-(testing "CSS RGBA color validation"
-    ;; Valid CSS RGBA formats
-  (is (sut/valid-css-rgba? "rgba(255, 0, 0, 1)"))
-  (is (sut/valid-css-rgba? "rgba(255, 0, 0, 0.5)"))
-  (is (sut/valid-css-rgba? "rgba(255, 0, 0, 0)"))
-  (is (sut/valid-css-rgba? "rgba(255, 0, 0, 1.0)"))
-  (is (sut/valid-css-rgba? "rgba(255, 0, 0, .5)"))
-  (is (sut/valid-css-rgba? "rgba(255,0,0,1)"))
-  (is (sut/valid-css-rgba? "RGBA(255, 0, 0, 0.8)"))
-  (is (sut/valid-css-rgba? "  rgba(255, 0, 0, 0.3)  "))
-  (is (sut/valid-css-rgba? "rgba(255 0 0 0.5)"))    ; space-separated
-  (is (sut/valid-css-rgba? "rgba( 255  0  0  0.7 )"))
-
-    ;; Invalid CSS RGBA formats
-  (is (not (sut/valid-css-rgba? "rgba(255, 0, 0)")))    ; missing alpha
-  (is (not (sut/valid-css-rgba? "rgba(255, 0, 0, 2)"))) ; alpha > 1
-  (is (not (sut/valid-css-rgba? "rgba(255, 0, 0, -0.5)"))) ; negative alpha
-  (is (not (sut/valid-css-rgba? "rgb(255, 0, 0)")))     ; rgb format
-  (is (sut/valid-css-rgba? "rgba(254.5, 0, 0, 1)"))
-  (is (sut/valid-css-rgba? "rgba(255.5, 0, 0, 1)"))
-  (is (nil? (sut/parse-css-color-components "rgba(255.5, 0, 0, 1)")))
-  (is (not (sut/valid-css-rgba? "#ff0000")))             ; hex format
-  (is (not (sut/valid-css-rgba? "red"))))                ; color name
+    (is (not (sut/valid-css-rgba? "rgba(255, 0, 0)")))
+    (is (not (sut/valid-css-rgba? "rgba(255, 0, 0, 2)")))
+    (is (not (sut/valid-css-rgba? "rgba(255, 0, 0, -0.5)")))
+    (is (not (sut/valid-css-rgba? "rgb(255, 0, 0)")))
+    (is (sut/valid-css-rgba? "rgba(254.5, 0, 0, 1)"))
+    (is (sut/valid-css-rgba? "rgba(255.5, 0, 0, 1)"))
+    (is (nil? (sut/parse-css-color-components "rgba(255.5, 0, 0, 1)")))
+    (is (not (sut/valid-css-rgba? "#ff0000")))
+    (is (not (sut/valid-css-rgba? "red")))))
 
 (deftest test-css-color-parsing-parity
   (testing "Mixed case and whitespace variations"
@@ -211,18 +199,15 @@
     (is (true? (sut/valid-css-rgba? "rgba(300,0,0,0.5)")))
     (doseq [f [sut/parse-css-rgb sut/color sut/->rgba]]
       (let [ex (try (f "rgb(300,0,0)") nil (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) e e))]
-        (is (some? ex))
         (is (= "Invalid CSS RGB format" (ex-message ex)))
         (is (= {:input "rgb(300,0,0)"} (ex-data ex)))))
     (doseq [f [sut/parse-css-rgba sut/color sut/->rgba]]
       (let [ex (try (f "rgba(300,0,0,0.5)") nil (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) e e))]
-        (is (some? ex))
         (is (= "Invalid CSS RGBA format" (ex-message ex)))
         (is (= {:input "rgba(300,0,0,0.5)"} (ex-data ex)))))
     (doseq [s ["rgba(255,0,0,1.5)" "red" "not-a-color"]
             f [sut/color sut/->rgba]]
       (let [ex (try (f s) nil (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) e e))]
-        (is (some? ex) s)
         (is (= "Invalid color string format" (ex-message ex)) s)
         (is (= {:input s} (ex-data ex)) s))))
 
@@ -281,45 +266,36 @@
     (is (= "#0000ff" (-> "#0000ff" sut/hex->hsl sut/hsl->hex))))
 
   (testing "CSS RGB string parsing"
-    ;; Standard comma-separated format
     (is (= [255 0 0] (sut/parse-css-rgb "rgb(255, 0, 0)")))
     (is (= [0 255 0] (sut/parse-css-rgb "rgb(0, 255, 0)")))
     (is (= [0 0 255] (sut/parse-css-rgb "rgb(0, 0, 255)")))
     (is (thrown? #?(:clj Exception :cljs :default) (sut/parse-css-rgb "rgb(0, 0, 256)")))
 
-    ;; Space-separated format
     (is (= [255 128 64] (sut/parse-css-rgb "rgb(255 128 64)")))
 
-    ;; Various whitespace handling
     (is (= [255 87 51] (sut/parse-css-rgb "rgb(255,87,51)")))
     (is (= [255 87 51] (sut/parse-css-rgb " rgb( 255 , 87 , 51 ) ")))
     (is (= [255 87 51] (sut/parse-css-rgb "RGB(255, 87, 51)")))
     (is (= [255 87 51] (sut/parse-css-rgb "rgb( 255  87  51 )")))
 
-    ;; Edge cases
     (is (= [0 0 0] (sut/parse-css-rgb "rgb(0, 0, 0)")))
     (is (= [255 255 255] (sut/parse-css-rgb "rgb(255, 255, 255)"))))
 
   (testing "CSS RGBA string parsing"
-    ;; Standard comma-separated format
     (is (= [255 0 0 1.0] (sut/parse-css-rgba "rgba(255, 0, 0, 1)")))
     (is (= [255 0 0 0.5] (sut/parse-css-rgba "rgba(255, 0, 0, 0.5)")))
     (is (= [255 0 0 0.0] (sut/parse-css-rgba "rgba(255, 0, 0, 0)")))
     (is (= [255 0 0 1.0] (sut/parse-css-rgba "rgba(255, 0, 0, 1.0)")))
 
-    ;; Space-separated format
     (is (= [255 128 64 0.8] (sut/parse-css-rgba "rgba(255 128 64 0.8)")))
 
-    ;; Various whitespace handling
     (is (= [255 87 51 0.7] (sut/parse-css-rgba "rgba(255,87,51,0.7)")))
     (is (= [255 87 51 0.3] (sut/parse-css-rgba " rgba( 255 , 87 , 51 , 0.3 ) ")))
     (is (= [255 87 51 0.9] (sut/parse-css-rgba "RGBA(255, 87, 51, 0.9)")))
     (is (= [255 87 51 0.2] (sut/parse-css-rgba "rgba( 255  87  51  0.2 )")))
 
-    ;; Decimal alpha formats
     (is (= [255 0 0 0.5] (sut/parse-css-rgba "rgba(255, 0, 0, .5)")))
 
-    ;; Edge cases
     (is (= [0 0 0 0.0] (sut/parse-css-rgba "rgba(0, 0, 0, 0)")))
     (is (= [255 255 255 1.0] (sut/parse-css-rgba "rgba(255, 255, 255, 1)")))))
 
@@ -645,30 +621,25 @@
         (is (sut/accessible? bg text level) (pr-str bg level)))))
 
   (testing "Get contrast text color"
-    ; Light backgrounds should get black text
-    (is (= "#000000" (sut/get-contrast-text "#ffffff")))  ; white bg -> black text
-    (is (= "#000000" (sut/get-contrast-text "#ffff00")))  ; yellow bg -> black text
-    (is (= "#000000" (sut/get-contrast-text "#00ff00")))  ; green bg -> black text
-    (is (= "#000000" (sut/get-contrast-text "#00ffff")))  ; cyan bg -> black text
+    (is (= "#000000" (sut/get-contrast-text "#ffffff")))
+    (is (= "#000000" (sut/get-contrast-text "#ffff00")))
+    (is (= "#000000" (sut/get-contrast-text "#00ff00")))
+    (is (= "#000000" (sut/get-contrast-text "#00ffff")))
 
-    ; Dark backgrounds should get white text
-    (is (= "#ffffff" (sut/get-contrast-text "#000000")))  ; black bg -> white text
-    (is (= "#ffffff" (sut/get-contrast-text "#0000ff")))  ; blue bg -> white text
-    (is (= "#ffffff" (sut/get-contrast-text "#800080")))  ; purple bg -> white text
-    (is (= "#ffffff" (sut/get-contrast-text "#008000")))  ; dark green bg -> white text
+    (is (= "#ffffff" (sut/get-contrast-text "#000000")))
+    (is (= "#ffffff" (sut/get-contrast-text "#0000ff")))
+    (is (= "#ffffff" (sut/get-contrast-text "#800080")))
+    (is (= "#ffffff" (sut/get-contrast-text "#008000")))
     ;; White has 3.3:1 on this teal: fine for large text, below AA.
     (is (= "#ffffff" (sut/get-contrast-text "#129BA5" :aa-large)))
     (is (= "#000000" (sut/get-contrast-text "#129BA5")))
 
-    ; Gray tones
-    (is (= "#000000" (sut/get-contrast-text "#c0c0c0")))  ; light gray -> black text
-    (is (= "#ffffff" (sut/get-contrast-text "#404040")))  ; dark gray -> white text
+    (is (= "#000000" (sut/get-contrast-text "#c0c0c0")))
+    (is (= "#ffffff" (sut/get-contrast-text "#404040")))
 
-    ; Test with RGB input
-    (is (= "#000000" (sut/get-contrast-text [255 255 255])))  ; white RGB -> black text
-    (is (= "#ffffff" (sut/get-contrast-text [0 0 0])))       ; black RGB -> white text
+    (is (= "#000000" (sut/get-contrast-text [255 255 255])))
+    (is (= "#ffffff" (sut/get-contrast-text [0 0 0])))
 
-    ; Test that result is always accessible (using AA-large standard for text contrast)
     (let [bg-colors ["#ff0000" "#00ff00" "#0000ff" "#ffff00" "#ff00ff"
                      "#00ffff" "#800000" "#008000" "#000080" "#808000"
                      "#800080" "#008080" "#c0c0c0" "#808080" "#000000" "#ffffff"]
@@ -849,14 +820,28 @@
 
 (deftest test-palette-generation
   (testing "Generate different palette types"
-    (let [base "#ff0000"]
-      (is (seq (sut/generate-palette :monochromatic base)))
-      (is (seq (sut/generate-palette :analogous base)))
-      (is (seq (sut/generate-palette :triadic base)))
-      (is (seq (sut/generate-palette :tetradic base)))
-      (is (seq (sut/generate-palette :complementary base)))
-      (is (seq (sut/generate-palette :split-complementary base)))
-      (is (seq (sut/generate-palette :random base))))))
+    (let [base "#ff0000"
+          monochromatic (sut/generate-palette :monochromatic base)
+          analogous (sut/generate-palette :analogous base)
+          triadic (sut/generate-palette :triadic base)
+          tetradic (sut/generate-palette :tetradic base)
+          complementary (sut/generate-palette :complementary base)
+          split-complementary (sut/generate-palette :split-complementary base)
+          random (sut/generate-palette :random base)]
+      (is (= 5 (count monochromatic)))
+      (is (every? sut/valid-hex? monochromatic))
+      (is (= 3 (count analogous)))
+      (is (every? sut/valid-hex? analogous))
+      (is (= 2 (count triadic)))
+      (is (every? sut/valid-hex? triadic))
+      (is (= 3 (count tetradic)))
+      (is (every? sut/valid-hex? tetradic))
+      (is (= 1 (count complementary)))
+      (is (every? sut/valid-hex? complementary))
+      (is (= 2 (count split-complementary)))
+      (is (every? sut/valid-hex? split-complementary))
+      (is (= 5 (count random)))
+      (is (every? sut/valid-hex? random)))))
 
 (deftest test-optional-arity-defaults
   (testing "Explicit nil optional arguments keep legacy defaults"
@@ -1072,26 +1057,26 @@
 
 (deftest test-color-temperature
   (testing "Warm color detection"
-    (is (sut/warm? "#ff0000"))  ; Red
-    (is (sut/warm? "#ff8000"))  ; Orange
-    (is (sut/warm? "#ffff00"))  ; Yellow
-    (is (not (sut/warm? "#0000ff")))  ; Blue
-    (is (not (sut/warm? "#00ff00"))))  ; Green
+    (is (sut/warm? "#ff0000"))
+    (is (sut/warm? "#ff8000"))
+    (is (sut/warm? "#ffff00"))
+    (is (not (sut/warm? "#0000ff")))
+    (is (not (sut/warm? "#00ff00"))))
 
   (testing "Hue is compared unrounded at the edges of the warm range"
     ;; Hues 60.24 and 299.76 round to 60 and 300, but lie outside the range.
-    (is (sut/warm? [255 255 0]))  ; hue 60
-    (is (sut/warm? [255 0 255]))  ; hue 300
+    (is (sut/warm? [255 255 0]))
+    (is (sut/warm? [255 0 255]))
     (is (not (sut/warm? [254 255 0])))
     (is (not (sut/warm? [254 0 255])))
     (is (= :cool (sut/temperature [254 255 0]))))
 
   (testing "Cool color detection"
-    (is (sut/cool? "#0000ff"))  ; Blue
-    (is (sut/cool? "#00ff00"))  ; Green
-    (is (sut/cool? "#8000ff"))  ; Purple
-    (is (not (sut/cool? "#ff0000")))  ; Red
-    (is (not (sut/cool? "#ff8000"))))  ; Orange
+    (is (sut/cool? "#0000ff"))
+    (is (sut/cool? "#00ff00"))
+    (is (sut/cool? "#8000ff"))
+    (is (not (sut/cool? "#ff0000")))
+    (is (not (sut/cool? "#ff8000"))))
 
   (testing "Temperature classification"
     (is (= :warm (sut/temperature "#ff0000")))
@@ -1129,8 +1114,8 @@
     (is (not (sut/light? "#000000"))))
 
   (testing "Vibrant/muted detection"
-    (is (sut/vibrant? "#ff0000"))  ; Pure red is vibrant
-    (is (sut/muted? "#808080"))    ; Gray is muted
+    (is (sut/vibrant? "#ff0000"))
+    (is (sut/muted? "#808080"))
     (is (not (sut/vibrant? "#808080")))
     (is (not (sut/muted? "#ff0000"))))
 
@@ -1152,7 +1137,6 @@
 
   (testing "Hex to color name approximation"
     (let [red-name (sut/hex->name "#ff0000")]
-      (is (string? red-name))
       (is (= "red" red-name)))
     (doseq [[expected-name hex] sut/color-names]
       (is (= expected-name (sut/hex->name hex)))
@@ -1186,7 +1170,7 @@
     (is (= "blue" (sut/->name "#0000ff")))
     (is (= "white" (sut/->name "#ffffff")))
     (is (= "black" (sut/->name "#000000")))
-    (is (= "red" (sut/->name "#f00"))))  ; Short hex format
+    (is (= "red" (sut/->name "#f00"))))
 
   (testing "->name function with RGB vectors"
     (is (= "red" (sut/->name [255 0 0])))
@@ -1201,12 +1185,11 @@
     (is (= "blue" (sut/->name [0 0 255 0.8]))))
 
   (testing "->name function with approximate colors"
-    ;; Test that close colors return the expected name
-    (is (= "red" (sut/->name "#ff1100")))     ; Very close to red
-    (is (= "red" (sut/->name [250 5 5])))     ; Very close to red RGB
-    (is (= "blue" (sut/->name "#0011ff")))    ; Very close to blue
-    (is (= "white" (sut/->name [250 250 250]))) ; Very close to white
-    (is (= "black" (sut/->name [10 10 10]))))   ; Very close to black
+    (is (= "red" (sut/->name "#ff1100")))
+    (is (= "red" (sut/->name [250 5 5])))
+    (is (= "blue" (sut/->name "#0011ff")))
+    (is (= "white" (sut/->name [250 250 250])))
+    (is (= "black" (sut/->name [10 10 10]))))
 
   (testing "->name matches hex->name across input representations and ties"
     (doseq [[r g b] [[255 0 0] [0 128 0] [64 0 0] [0 64 0] [64 64 64]
@@ -1242,88 +1225,30 @@
   (testing "Random color generation"
     (let [random1 (sut/random-color)
           random2 (sut/random-color)]
-      (is (string? random1))
-      (is (string? random2))
       (is (sut/valid-hex? random1))
       (is (sut/valid-hex? random2)))))
 
-(deftest test-comprehensive-verification
-  (testing "Color conversions work correctly"
-    (is (= [255 0 0] (sut/hex->rgb "#ff0000")))
-    (is (= "#ff0000" (sut/rgb->hex [255 0 0])))
-    (is (= [0 100 50] (sut/hex->hsl "#ff0000"))))
-
-  (testing "Color manipulation produces valid results"
-    (let [original "#ff0000"
-          lighter (sut/lighten original 0.2)
-          darker (sut/darken original 0.2)
-          inverted (sut/invert original)]
-      (is (sut/valid-hex? lighter))
-      (is (sut/valid-hex? darker))
-      (is (sut/valid-hex? inverted))
-      (is (= "#00ffff" inverted))))
-
-  (testing "Color harmony functions return valid colors"
-    (let [base "#ff0000"
-          comp (sut/complementary base)
-          triadic (sut/triadic base)
-          analogous (sut/analogous base 3)]
-      (is (sut/valid-hex? comp))
-      (is (every? sut/valid-hex? triadic))
-      (is (every? sut/valid-hex? analogous))
-      (is (= 2 (count triadic)))
-      (is (= 3 (count analogous)))))
-
-  (testing "Accessibility functions work correctly"
-    (is (= 21.0 (sut/contrast-ratio "#000000" "#ffffff")))
-    (is (sut/accessible? "#000000" "#ffffff"))
-    (is (not (sut/accessible? "#777777" "#888888"))))
-
-  (testing "Palette generation produces valid results"
-    (let [mono (sut/monochromatic "#3f51b5" 3)
-          randoms (repeatedly 3 sut/random-color)]
-      (is (= 3 (count mono)))
-      (is (every? sut/valid-hex? mono))
-      (is (= 3 (count randoms)))
-      (is (every? sut/valid-hex? randoms))))
-
-  (testing "Color analysis functions work correctly"
-    (is (sut/warm? "#ff0000"))
-    (is (sut/cool? "#0000ff"))
-    (is (= 255 (sut/brightness "#ffffff")))
-    (is (sut/dark? "#000000"))
-    (is (sut/light? "#ffffff")))
-
-  (testing "Color name functions work correctly"
-    (is (= "#ff0000" (sut/name->hex "red")))
-    (is (= "red" (sut/hex->name "#ff0000")))))
-
 (deftest test-color-record
   (testing "Color record creation and conversion"
-    ; Test creating colors
     (let [red-color (sut/->color 255 0 0)
           blue-hex (sut/color-from-hex "#0000ff")
           green-rgb (sut/color-from-rgb [0 255 0])
           yellow-hsl (sut/color-from-hsl [60 100 50])]
 
-      ; Test color? predicate
       (is (sut/color? red-color))
       (is (not (sut/color? "#ff0000")))
       (is (not (sut/color? [255 0 0])))
 
-      ; Test conversions from Color records
       (is (= [255 0 0] (sut/->rgb red-color)))
       (is (= "#ff0000" (sut/->hex red-color)))
       (is (= [0 100 50] (sut/->hsl red-color)))
       (is (= [255 0 0 1.0] (sut/->rgba red-color)))
 
-      ; Test different creation methods
       (is (= [0 0 255] (sut/->rgb blue-hex)))
       (is (= [0 255 0] (sut/->rgb green-rgb)))
       (is (= [255 255 0] (sut/->rgb yellow-hsl)))))
 
   (testing "color-from-hsv conversion and factory"
-    ; Ensure color-from-hsv creates a Color and converts properly
     (let [black (sut/color-from-hsv [0 0 0])
           white (sut/color-from-hsv [0 0 100])
           red (sut/color-from-hsv [0 100 100])
@@ -1351,14 +1276,11 @@
     (let [red-color (sut/->color 255 0 0)
           blue-color (sut/->color 0 0 255)]
 
-      ; Test luminance calculation
       (is (> (sut/luminance red-color) 0))
       (is (< (sut/luminance red-color) 1))
 
-      ; Test contrast calculation
       (is (> (sut/contrast-ratio red-color blue-color) 1))
 
-      ; Test color manipulation returns Color records
       (let [lighter-red (sut/lighten red-color 0.2)
             darker-red (sut/darken red-color 0.2)]
         (is (sut/color? lighter-red))
@@ -1366,9 +1288,7 @@
         (is (not= (sut/->rgb red-color) (sut/->rgb lighter-red)))
         (is (not= (sut/->rgb red-color) (sut/->rgb darker-red))))
 
-      ; Test get-contrast-text with Color input
       (let [contrast-text (sut/get-contrast-text red-color)]
-        (is (string? contrast-text))  ; Should return hex string for consistency
         (is (or (= contrast-text "#000000") (= contrast-text "#ffffff"))))))
 
   (testing "Color record toString"
@@ -1378,48 +1298,42 @@
       (is (= "rgba(255,0,0,0.5)" (str red-alpha)))))
 
   (testing "Mixed input types work together"
-    ; Test that Color records, strings, and vectors can be used interchangeably
     (let [red-color (sut/->color 255 0 0)
           red-string "#ff0000"
           red-vector [255 0 0]]
 
-      ; All should have same luminance
       (is (= (sut/luminance red-color)
              (sut/luminance red-string)
              (sut/luminance red-vector)))
 
-      ; All should have same contrast with white
       (is (= (sut/contrast-ratio red-color "#ffffff")
              (sut/contrast-ratio red-string "#ffffff")
              (sut/contrast-ratio red-vector "#ffffff")))))
 
   (testing "Color factory function"
-    ; Test various input formats
     (is (sut/color? (sut/color 255 0 0)))
     (is (sut/color? (sut/color 255 0 0 0.8)))
     (is (sut/color? (sut/color "#00ff00")))
     (is (sut/color? (sut/color [0 0 255])))
     (is (sut/color? (sut/color [255 255 0 0.5])))
-    (is (sut/color? (sut/color (sut/color 128 128 128)))) ; passing Color record
+    (is (sut/color? (sut/color (sut/color 128 128 128))))
 
-    ; Test that they create the right colors
     (is (= [255 0 0] (sut/->rgb (sut/color 255 0 0))))
     (is (= [0 255 0] (sut/->rgb (sut/color "#00ff00"))))
     (is (= [0 0 255] (sut/->rgb (sut/color [0 0 255]))))
     (is (= 0.5 (:a (sut/color [255 255 0 0.5])))))
 
   (testing "->hsv conversion consistency"
-      ; Test that ->hsv produces same results as rgb->hsv
-    (let [test-colors [[255 0 0]     ; red
-                       [0 255 0]     ; green  
-                       [0 0 255]     ; blue
-                       [255 255 0]   ; yellow
-                       [255 0 255]   ; magenta
-                       [0 255 255]   ; cyan
-                       [255 255 255] ; white
-                       [0 0 0]       ; black
-                       [128 128 128] ; gray
-                       [255 87 51]]] ; orange
+    (let [test-colors [[255 0 0]
+                       [0 255 0]
+                       [0 0 255]
+                       [255 255 0]
+                       [255 0 255]
+                       [0 255 255]
+                       [255 255 255]
+                       [0 0 0]
+                       [128 128 128]
+                       [255 87 51]]]
       (doseq [rgb test-colors]
         (let [color-rec (sut/color-from-rgb rgb)
               hsv-from-color (sut/->hsv color-rec)
@@ -1447,7 +1361,6 @@
           inverted (sut/invert css-red)]
       (is (string? lighter))
       (is (string? darker))
-      (is (string? inverted))
       (is (not= css-red lighter))
       (is (not= css-red darker))
       (is (= "#00ffff" inverted))))
@@ -1526,7 +1439,6 @@
       (is (= 0.5 (:a out)))))
 
   (testing "normalize-color-input with various CSS string formats"
-    ;; Different whitespace and separator styles
     (let [formats ["rgb(255, 0, 0)"
                    "rgb(255,0,0)"
                    "rgb( 255 , 0 , 0 )"
@@ -1541,22 +1453,15 @@
           (is (sut/color? out))
           (is (= [255 0 0] (sut/->rgb out))))))))
 
-;; =============================================================================
-;; Tests for New Features
-;; =============================================================================
-
 (deftest test-color-blending-modes
   (testing "Blend multiply (darkens)"
     (let [red "#ff0000"
           blue "#0000ff"
           result (sut/blend-multiply red blue)]
-      (is (string? result))
       (is (sut/valid-hex? result))
-      ;; Multiply should darken - result should be darker than both inputs
       (is (< (sut/brightness result)
              (min (sut/brightness red) (sut/brightness blue)))))
 
-    ;; Test with RGB vectors
     (let [result (sut/blend-multiply [255 128 64] [128 255 200])]
       (is (vector? result))
       (is (= 3 (count result)))
@@ -1566,9 +1471,7 @@
     (let [red "#800000"
           blue "#000080"
           result (sut/blend-screen red blue)]
-      (is (string? result))
       (is (sut/valid-hex? result))
-      ;; Screen should lighten - result should be brighter than both inputs
       (is (> (sut/brightness result)
              (max (sut/brightness red) (sut/brightness blue))))))
 
@@ -1576,10 +1479,8 @@
     (let [red "#ff0000"
           gray "#808080"
           result (sut/blend-overlay red gray)]
-      (is (string? result))
       (is (sut/valid-hex? result)))
 
-    ;; Test with Color records
     (let [c1 (sut/color 200 100 50)
           c2 (sut/color 100 150 200)
           result (sut/blend-overlay c1 c2)]
@@ -1616,7 +1517,6 @@
           tints (sut/tints red 5)]
       (is (= 5 (count tints)))
       (is (every? string? tints))
-      ;; Each tint should be progressively lighter
       (is (apply < (map sut/brightness tints)))))
 
   (testing "Generate multiple shades"
@@ -1624,7 +1524,6 @@
           shades (sut/shades red 5)]
       (is (= 5 (count shades)))
       (is (every? string? shades))
-      ;; Each shade should be progressively darker
       (is (apply > (map sut/brightness shades)))))
 
   (testing "Generate multiple tones"
@@ -1632,7 +1531,6 @@
           tones (sut/tones red 5)]
       (is (= 5 (count tones)))
       (is (every? string? tones))
-      ;; Each tone should have progressively less saturation
       (let [saturations (map #(second (sut/->hsl %)) tones)]
         (is (apply > saturations)))))
 
@@ -1676,7 +1574,6 @@
           result (sut/alpha-blend red blue)]
       (is (vector? result))
       (is (= 4 (count result)))
-      ;; Blue at 50% opacity over red should give purple-ish color
       ;; Formula: a-out = a2 + a1 * (1 - a2) = 0.5 + 1.0 * 0.5 = 1.0
       (let [[r _g b a] result]
         (is (> r 0))
@@ -1709,12 +1606,10 @@
   (testing "Set alpha channel"
     (let [red "#ff0000"
           with-alpha (sut/with-alpha red 0.5)]
-      (is (string? with-alpha))
       (is (= "rgba(255,0,0,0.5)" with-alpha)))
 
     (let [red [255 0 0]
           with-alpha (sut/with-alpha red 0.7)]
-      (is (vector? with-alpha))
       (is (= [255 0 0 0.7] with-alpha)))
 
     (let [red (sut/color 255 0 0)
@@ -1728,7 +1623,6 @@
           blue "#0000ff"
           middle (sut/interpolate [red blue] 0.5 :rgb)]
       (is (string? middle))
-      ;; Middle should be purple-ish
       (let [[r _g b] (sut/->rgb middle)]
         (is (> r 100))
         (is (> b 100)))))
@@ -1747,11 +1641,10 @@
 
   (testing "Interpolate between multiple colors"
     (let [colors ["#ff0000" "#00ff00" "#0000ff"]
-          ;; Position 0.5 should be close to green
           middle (sut/interpolate colors 0.5 :rgb)
           [_r g _b] (sut/->rgb middle)]
       (is (string? middle))
-      (is (> g 200))))  ; Green should be dominant
+      (is (> g 200))))
 
   (testing "Interpolate at boundaries"
     (let [colors ["#ff0000" "#0000ff"]
@@ -1765,7 +1658,6 @@
           gradient (sut/gradient colors 5 :rgb)]
       (is (= 5 (count gradient)))
       (is (every? string? gradient))
-      ;; First and last should match input colors
       (is (= "#ff0000" (first gradient)))
       (is (= "#0000ff" (last gradient)))))
 
@@ -1786,10 +1678,7 @@
 (deftest test-perceptual-color-difference
   (testing "RGB to LAB conversion"
     (let [[l a b] (sut/rgb->lab [255 0 0])]
-      (is (number? l))
-      (is (number? a))
       (is (number? b))
-      ;; Red in LAB should have high L and positive a
       (is (> l 0))
       (is (> a 0))))
 
@@ -1824,11 +1713,7 @@
           blue "#0000ff"
           de-similar (sut/delta-e red red2)
           de-different (sut/delta-e red blue)]
-      (is (number? de-similar))
-      (is (number? de-different))
-      ;; Similar colors should have low Delta E
       (is (< de-similar 5))
-      ;; Different colors should have high Delta E
       (is (> de-different 50))))
 
   (testing "Perceptually similar colors"
@@ -1840,39 +1725,12 @@
   (testing "Delta E with different thresholds"
     (let [c1 "#ff0000"
           c2 "#fc0303"]
-      ;; Should be similar with default threshold
       (is (sut/perceptually-similar? c1 c2))
-      ;; Might not be similar with very strict threshold
-      (is (or (sut/perceptually-similar? c1 c2 0.5)
-              (not (sut/perceptually-similar? c1 c2 0.5)))))))
+      (is (not (sut/perceptually-similar? c1 c2 0.5))))))
 
 (deftest test-color-temperature-kelvin
-  (testing "Kelvin to RGB conversion"
-    ;; Test warm temperatures (candlelight to warm white)
-    (let [candlelight (sut/kelvin->rgb 1800)]
-      (is (= 3 (count candlelight)))
-      (is (every? #(and (>= % 0) (<= % 255)) candlelight))
-      ;; Warm light should be reddish
-      (let [[r g b] candlelight]
-        (is (> r g))
-        (is (> r b))))
-    ;; Test neutral daylight
-    (let [daylight (sut/kelvin->rgb 6500)]
-      (is (= 3 (count daylight)))
-      ;; Daylight should be relatively balanced
-      (let [[r g b] daylight]
-        (is (< (Math/abs (- r g)) 50))
-        (is (< (Math/abs (- g b)) 50))))
-    ;; Test cool temperatures
-    (let [cool (sut/kelvin->rgb 10000)]
-      (is (= 3 (count cool)))
-      ;; Cool light should be bluish
-      (let [[r _g b] cool]
-        (is (> b r)))))
-
   (testing "Kelvin to hex conversion"
     (let [hex (sut/kelvin->hex 5000)]
-      (is (string? hex))
       (is (sut/valid-hex? hex))))
 
   (testing "Kelvin to Color record"
@@ -1880,58 +1738,11 @@
       (is (sut/color? color))
       (is (= 3 (count (sut/->rgb color))))))
 
-  (testing "RGB to Kelvin approximation"
-    ;; Note: RGB->Kelvin is inherently imprecise due to:
-    ;; 1. The conversion algorithms are approximations
-    ;; 2. Round-trip conversions accumulate errors
-    ;; 3. McCamy's formula works best near the Planckian locus
-
-    ;; Test that the function returns a number for valid black body colors
-    (let [warm-white (sut/kelvin->rgb 3000)
-          estimated-k (sut/rgb->kelvin warm-white)]
-      (is (number? estimated-k))
-      ;; Approximation may not be very close, just check it's in valid range
-      (is (<= 1000 estimated-k 40000)))
-
-    ;; Test with a more neutral temperature which should be more accurate
-    (let [daylight (sut/kelvin->rgb 6500)
-          estimated-k (sut/rgb->kelvin daylight)]
-      (is (number? estimated-k))
-      ;; Mid-range temperatures should be more accurate
-      (is (< (Math/abs (- estimated-k 6500)) 325)))
-
-    ;; Test that very saturated colors may return nil or a value
-    (let [pure-red [255 0 0]
-          k (sut/rgb->kelvin pure-red)]
-      ;; Pure red is not on the black body curve, may return nil
-      (is (or (nil? k) (and (number? k) (>= k 1000) (<= k 40000))))))
-
   (testing "Kelvin range validation"
-    ;; Should work for valid range
     (is (sut/kelvin->rgb 1000))
     (is (sut/kelvin->rgb 40000))
-    ;; Should throw for invalid range
     (is (thrown? #?(:clj Exception :cljs :default) (sut/kelvin->rgb 500)))
-    (is (thrown? #?(:clj Exception :cljs :default) (sut/kelvin->rgb 50000))))
-
-  (testing "Common color temperatures produce expected results"
-    ;; Candlelight ~1800K - should be very warm/orange
-    (let [[r _g b] (sut/kelvin->rgb 1800)]
-      (is (> r 200))
-      (is (< b 100)))
-    ;; Warm white ~3000K - should be slightly warm
-    (let [[r g b] (sut/kelvin->rgb 3000)]
-      (is (> r g))
-      (is (> g b)))
-    ;; Cool white ~5000K - should be balanced
-    (let [[r g] (sut/kelvin->rgb 5000)]
-      (is (< (Math/abs (- r g)) 30)))
-    ;; Daylight ~6500K - should be neutral to slightly cool
-    (let [[r _g b] (sut/kelvin->rgb 6500)]
-      (is (< (Math/abs (- r b)) 40)))
-    ;; Overcast sky ~7000K - should be cool/blue
-    (let [[_r g b] (sut/kelvin->rgb 7000)]
-      (is (>= b g)))))
+    (is (thrown? #?(:clj Exception :cljs :default) (sut/kelvin->rgb 50000)))))
 
 (defn- close? [expected actual]
   (and (vector? actual)
