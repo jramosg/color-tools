@@ -57,6 +57,13 @@
         [:path {:d "m5.8 5.8 2.8 2.8"}]
         [:path {:d "m23.4 23.4 2.9 2.9"}]]]]]))
 
+(def fixed-strategy-counts
+  {"triadic" 2
+   "tetradic" 3
+   "split-complementary" 2})
+
+(def max-palette-history 21)
+
 (defn- palette-hex [c]
   (if (string? c) c (color/->hex c)))
 
@@ -64,8 +71,54 @@
   (mapv palette-hex
         (color/generate-palette (keyword strategy) base {:count count :angle 30})))
 
+(defn- merge-locked-colors [prev-colors new-colors locked]
+  (let [locked-set (or locked #{})
+        merged (vec (map-indexed
+                     (fn [i c]
+                       (if (and (contains? locked-set i)
+                                (< i (clojure.core/count prev-colors)))
+                         (nth prev-colors i)
+                         c))
+                     new-colors))
+        pruned-locked (into #{} (filter #(< % (clojure.core/count merged)) locked-set))]
+    {:colors merged
+     :locked pruned-locked}))
+
+(defn- palette-snapshot [{:keys [base strategy count colors locked]}]
+  {:base base
+   :strategy strategy
+   :count count
+   :colors colors
+   :locked (or locked #{})})
+
 (defn- with-palette-colors [palette]
-  (assoc palette :colors (build-palette palette)))
+  (let [generated (build-palette palette)
+        {:keys [colors locked]} (merge-locked-colors (:colors palette) generated (:locked palette))]
+    (assoc palette :colors colors :locked locked)))
+
+(defn- init-palette-state [opts]
+  (let [palette (-> opts
+                    (assoc :locked #{}
+                           :export-format "css")
+                    with-palette-colors)]
+    (assoc palette
+           :history [(palette-snapshot palette)]
+           :history-index 0)))
+
+(defn- record-palette-transition [palette next-palette]
+  (let [history (or (:history palette) [(palette-snapshot palette)])
+        idx (or (:history-index palette) (dec (clojure.core/count history)))
+        base-history (subvec history 0 (inc idx))
+        snap (palette-snapshot next-palette)]
+    (if (= snap (peek base-history))
+      (assoc next-palette :history base-history :history-index (dec (clojure.core/count base-history)))
+      (let [appended (conj base-history snap)
+            trimmed (if (> (clojure.core/count appended) max-palette-history)
+                      (vec (take-last max-palette-history appended))
+                      appended)]
+        (assoc next-palette
+               :history trimmed
+               :history-index (dec (clojure.core/count trimmed)))))))
 
 ;; State
 (def state
@@ -82,7 +135,7 @@
     :theme-generator {:base default-color :mode "light" :level "aa"}
     :contrast {:bg default-color :fg "#ffffff"}
     :harmony {:base default-color}
-    :palette (with-palette-colors {:base default-color :strategy "analogous" :count 6})}))
+    :palette (init-palette-state {:base default-color :strategy "analogous" :count 6})}))
 
 (def format-cursor (r/cursor state [:format]))
 (def color-picker-cursor (r/cursor state [:color-picker]))
@@ -155,7 +208,18 @@
                    [:polyline {:points "21 16 21 21 16 21"}]
                    [:line {:x1 "15" :y1 "15" :x2 "21" :y2 "21"}]
                    [:line {:x1 "4" :y1 "4" :x2 "9" :y2 "9"}]]]
-   :zap [icon [:g [:polygon {:points "13 2 3 14 12 14 11 22 21 10 12 10 13 2"}]]]})
+   :zap [icon [:g [:polygon {:points "13 2 3 14 12 14 11 22 21 10 12 10 13 2"}]]]
+   :lock [icon [:g [:rect {:x "3" :y "11" :width "18" :height "11" :rx "2" :ry "2"}]
+                [:path {:d "M7 11V7a5 5 0 0 1 10 0v4"}]]]
+   :unlock [icon [:g [:rect {:x "3" :y "11" :width "18" :height "11" :rx "2" :ry "2"}]
+                  [:path {:d "M7 11V7a5 5 0 0 1 9.9-1"}]]]
+   :undo [icon [:g [:polyline {:points "9 14 4 9 9 4"}]
+                [:path {:d "M20 20v-7a4 4 0 0 0-4-4H4"}]]]
+   :redo [icon [:g [:polyline {:points "15 14 20 9 15 4"}]
+                [:path {:d "M4 20v-7a4 4 0 0 1 4-4h12"}]]]
+   :download [icon [:g [:path {:d "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}]
+                    [:polyline {:points "7 10 12 15 17 10"}]
+                    [:line {:x1 "12" :y1 "15" :x2 "12" :y2 "3"}]]]})
 
 (defonce toast-timeout (atom nil))
 (defonce toast (r/atom nil))
@@ -165,18 +229,20 @@
   (reset! toast msg)
   (reset! toast-timeout (js/setTimeout #(reset! toast nil) 1800)))
 
-(defn copy-to-clipboard [text]
-  (-> (js/navigator.clipboard.writeText text)
-      (.then #(show-toast! (str "Copied " text)))
-      (.catch (fn [_]
-                ;; fallback for non-HTTPS
-                (let [el (js/document.createElement "textarea")]
-                  (set! (.-value el) text)
-                  (.appendChild js/document.body el)
-                  (.select el)
-                  (js/document.execCommand "copy")
-                  (.removeChild js/document.body el)
-                  (show-toast! (str "Copied " text)))))))
+(defn copy-to-clipboard
+  ([text] (copy-to-clipboard text (str "Copied " text)))
+  ([text toast-msg]
+   (-> (js/navigator.clipboard.writeText text)
+       (.then #(show-toast! toast-msg))
+       (.catch (fn [_]
+                 ;; fallback for non-HTTPS
+                 (let [el (js/document.createElement "textarea")]
+                   (set! (.-value el) text)
+                   (.appendChild js/document.body el)
+                   (.select el)
+                   (js/document.execCommand "copy")
+                   (.removeChild js/document.body el)
+                   (show-toast! toast-msg)))))))
 
 (defn- swatch-button
   [attrs & children]
@@ -1002,15 +1068,154 @@
    ["split-complementary" "Split Complementary"]
    ["random" "Random"]])
 
+(def palette-export-formats
+  [["hex" "Hex"]
+   ["css" "CSS Variables"]
+   ["tailwind" "Tailwind"]
+   ["json" "JSON"]
+   ["svg" "SVG"]])
+
+(defn- palette-export-label [fmt]
+  (or (some (fn [[v label]] (when (= v fmt) label)) palette-export-formats)
+      "Hex"))
+
+(defn- palette->svg [colors]
+  (let [upper-colors (mapv #(.toUpperCase %) colors)
+        swatch-w 100
+        swatch-h 120
+        width (* swatch-w (count upper-colors))
+        rects (str/join
+               "\n"
+               (map-indexed
+                (fn [i hex]
+                  (str "  <rect x=\"" (* i swatch-w) "\" y=\"0\" width=\"" swatch-w "\" height=\"" swatch-h "\" fill=\"" hex "\" />"))
+                upper-colors))]
+    (str "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" width "\" height=\"" swatch-h "\" viewBox=\"0 0 " width " " swatch-h "\">\n"
+         rects
+         "\n</svg>")))
+
+(defn format-palette-export [fmt colors]
+  (let [upper-colors (mapv #(.toUpperCase %) colors)]
+    (case fmt
+      "css" (str ":root {\n"
+                 (str/join "\n"
+                           (map-indexed (fn [i hex]
+                                          (str "  --color-" (inc i) ": " hex ";"))
+                                        upper-colors))
+                 "\n}")
+      "tailwind" (str "colors: {\n"
+                      (str/join "\n"
+                                (map-indexed (fn [i hex]
+                                               (str "  'palette-" (inc i) "': '" hex "',"))
+                                             upper-colors))
+                      "\n}")
+      "json" (js/JSON.stringify (clj->js upper-colors) nil 2)
+      "svg" (palette->svg upper-colors)
+      (str/join "\n" upper-colors))))
+
+(defn download-palette-svg! [colors]
+  (when (seq colors)
+    (let [svg (palette->svg colors)
+          blob (js/Blob. #js [svg] #js {:type "image/svg+xml;charset=utf-8"})
+          url (.createObjectURL js/URL blob)
+          link (.createElement js/document "a")]
+      (set! (.-href link) url)
+      (set! (.-download link) "palette.svg")
+      (.appendChild js/document.body link)
+      (.click link)
+      (.removeChild js/document.body link)
+      (.revokeObjectURL js/URL url)
+      (show-toast! "Downloaded palette.svg"))))
+
+(defn- transition-palette! [f]
+  (swap! state update :palette
+         (fn [palette]
+           (let [next-palette (with-palette-colors (f palette))]
+             (record-palette-transition palette next-palette)))))
+
 (defn generate-palette! []
-  (swap! state update :palette with-palette-colors))
+  (transition-palette! identity))
 
 (defn randomize-palette! []
   (let [new-base (color/random-color)]
-    (swap! state update :palette #(with-palette-colors (assoc % :base new-base)))))
+    (transition-palette! #(assoc % :base new-base))))
 
-(defn palette-section []
-  (let [{:keys [base strategy count colors]} @palette-cursor]
+(defn toggle-palette-lock! [idx]
+  (swap! state update :palette
+         (fn [{:keys [locked history-index] :as palette}]
+           (let [locked-set (or locked #{})
+                 next-locked (if (contains? locked-set idx)
+                               (disj locked-set idx)
+                               (conj locked-set idx))
+                 idx-pos (or history-index 0)]
+             (-> palette
+                 (assoc :locked next-locked)
+                 (assoc-in [:history idx-pos :locked] next-locked))))))
+
+(defn- restore-palette-at! [target-index]
+  (swap! state update :palette
+         (fn [{:keys [history] :as palette}]
+           (if (and (seq history) (<= 0 target-index (dec (count history))))
+             (let [snap (nth history target-index)]
+               (-> palette
+                   (merge snap)
+                   (assoc :history-index target-index)))
+             palette))))
+
+(defn undo-palette! []
+  (let [{:keys [history-index]} @palette-cursor]
+    (when (and history-index (> history-index 0))
+      (restore-palette-at! (dec history-index)))))
+
+(defn redo-palette! []
+  (let [{:keys [history history-index]} @palette-cursor]
+    (when (and history history-index (< history-index (dec (count history))))
+      (restore-palette-at! (inc history-index)))))
+
+(defn- editable-target? [el]
+  (when el
+    (let [tag (some-> (.-tagName el) str/upper-case)]
+      (or (contains? #{"INPUT" "SELECT" "TEXTAREA"} tag)
+          (boolean (.-isContentEditable el))
+          (boolean (and (.-closest el)
+                        (.closest el "[contenteditable='true'], [contenteditable='']")))))))
+
+(defn- handle-palette-keydown [e]
+  (let [target (.-target e)
+        active js/document.activeElement]
+    (when-not (or (editable-target? target) (editable-target? active))
+      (let [mod? (or (.-ctrlKey e) (.-metaKey e))
+            shift? (.-shiftKey e)
+            alt? (.-altKey e)
+            key (some-> (.-key e) str/lower-case)
+            code (.-code e)]
+        (cond
+          (and (or (= code "Space") (= key " "))
+               (not mod?)
+               (not alt?))
+          (do
+            (.preventDefault e)
+            (randomize-palette!))
+
+          (and mod? (not shift?) (not alt?) (= key "z"))
+          (do
+            (.preventDefault e)
+            (undo-palette!))
+
+          (and mod? (not alt?) (or (= key "y") (and shift? (= key "z"))))
+          (do
+            (.preventDefault e)
+            (redo-palette!)))))))
+
+(defn palette-section-render []
+  (let [{:keys [base strategy count colors locked export-format history history-index]} @palette-cursor
+        locked-set (or locked #{})
+        export-fmt (or export-format "css")
+        fixed-count (get fixed-strategy-counts strategy)
+        fixed? (some? fixed-count)
+        idx (or history-index 0)
+        can-undo? (> idx 0)
+        can-redo? (< idx (dec (clojure.core/count (or history []))))]
     [:section.section
      [:h2 (:palette icons) "Palette Generator"]
      [:div.card
@@ -1019,53 +1224,115 @@
         [:input {:type "color" :value base
                  :on-change (fn [e]
                               (let [v (-> e .-target .-value)]
-                                (swap! state update :palette
-                                       #(with-palette-colors (assoc % :base v)))))}]]
+                                (transition-palette! #(assoc % :base v))))}]]
        [labeled-field {:id "palette-strategy" :label "Strategy:"}
         [:select {:value strategy
                   :on-change (fn [e]
                                (let [v (-> e .-target .-value)]
-                                 (swap! state update :palette
-                                        #(with-palette-colors (assoc % :strategy v)))))}
+                                 (transition-palette! #(assoc % :strategy v))))}
          (doall (for [[v label] palette-strategies]
                   ^{:key v}
                   [:option {:value v} label]))]]
        [labeled-field {:id "palette-count" :label "Count:"}
         [:input {:type "range" :min 3 :max 12 :value count
-                 :aria-valuetext (str count " colors")
+                 :disabled fixed?
+                 :aria-valuetext (if fixed?
+                                   (str fixed-count " colors (fixed)")
+                                   (str count " colors"))
                  :on-change (fn [e]
-                              (let [v (js/parseInt (-> e .-target .-value))]
-                                (swap! state update :palette
-                                       #(with-palette-colors (assoc % :count v)))))}]
-        [:span count]]
-       [:div.palette-actions
-        [:button.btn.btn-primary {:on-click generate-palette!}
-         (:zap icons) "Generate"]
-        [:button.btn.btn-secondary {:on-click randomize-palette!}
-         (:shuffle icons) "Randomize"]]]
+                              (let [v (js/parseInt (-> e .-target .-value) 10)]
+                                (transition-palette! #(assoc % :count v))))}]
+        [:span.palette-count-value (if fixed? (str fixed-count " (fixed)") count)]]
+       [:div.palette-actions-wrap
+        [:div.palette-actions
+         [:button.btn.btn-primary {:type "button" :on-click generate-palette!}
+          (:zap icons) "Generate"]
+         [:button.btn.btn-secondary {:type "button" :on-click randomize-palette!}
+          (:shuffle icons) "Randomize"]
+         [:button.btn.btn-secondary.btn-compact
+          {:type "button"
+           :disabled (not can-undo?)
+           :on-click undo-palette!
+           :title "Undo (Ctrl+Z / Cmd+Z)"
+           :aria-label "Undo palette change"}
+          (:undo icons) "Undo"]
+         [:button.btn.btn-secondary.btn-compact
+          {:type "button"
+           :disabled (not can-redo?)
+           :on-click redo-palette!
+           :title "Redo (Ctrl+Y / Shift+Cmd+Z)"
+           :aria-label "Redo palette change"}
+          (:redo icons) "Redo"]]
+        [:span.palette-shortcut-hint "Press Space to generate"]]]
       (when (seq colors)
         [:<>
          [:div.palette-display
           (doall (map-indexed
                   (fn [i hex]
                     (let [upper-hex (.toUpperCase hex)
-                          text-color (color/get-contrast-text hex)]
+                          text-color (color/get-contrast-text hex)
+                          dark-text? (= text-color "#000000")
+                          locked? (contains? locked-set i)]
                       ^{:key i}
-                      [swatch-button
-                       {:class "palette-swatch"
+                      [:div.palette-swatch
+                       {:class (str (when locked? "palette-swatch--locked ")
+                                    (if dark-text? "palette-swatch--dark-ink" "palette-swatch--light-ink"))
                         :style {:background hex :color text-color}
-                        :on-click #(copy-to-clipboard upper-hex)
-                        :title (str "Click to copy " upper-hex)
-                        :aria-label (str "Copy color " upper-hex)}
-                       [:span.palette-swatch__copy {:aria-hidden "true"} (:clipboard icons)]
-                       [:span.palette-swatch__label
-                        [:span.palette-swatch__hex upper-hex]]]))
+                        :data-hex upper-hex
+                        :data-locked (str locked?)}
+                       [:button.palette-swatch__copy-btn
+                        {:type "button"
+                         :style {:color text-color}
+                         :on-click #(copy-to-clipboard upper-hex)
+                         :title (str "Click to copy " upper-hex)
+                         :aria-label (str "Copy color " upper-hex)}
+                        [:span.palette-swatch__copy {:aria-hidden "true"} (:clipboard icons)]
+                        [:span.palette-swatch__label
+                         [:span.palette-swatch__hex upper-hex]]]
+                       [:button.palette-swatch__lock
+                        {:type "button"
+                         :class (when locked? "is-locked")
+                         :style {:color text-color}
+                         :aria-pressed locked?
+                         :aria-label (str (if locked? "Unlock" "Lock") " color " upper-hex)
+                         :title (if locked? "Unlock swatch" "Lock swatch")
+                         :on-click (fn [e]
+                                     (.stopPropagation e)
+                                     (toggle-palette-lock! i))}
+                        (if locked? (:lock icons) (:unlock icons))]]))
                   colors))]
          [:div.palette-export
-          [:button.btn.btn-secondary
-           {:on-click #(copy-to-clipboard
-                        (str/join "\n" (map (fn [c] (.toUpperCase c)) colors)))}
-           (:clipboard icons) "Copy All"]]])]]))
+          [:div.palette-export__format
+           [:select.palette-export__select
+            {:id "palette-export-format"
+             :aria-label "Export Format"
+             :value export-fmt
+             :on-change #(swap! state assoc-in [:palette :export-format] (-> % .-target .-value))}
+            (doall (for [[v label] palette-export-formats]
+                     ^{:key v}
+                     [:option {:value v} label]))]]
+          [:div.palette-export__actions
+           [:button.btn.btn-secondary.btn-compact
+            {:type "button"
+             :on-click #(copy-to-clipboard
+                         (format-palette-export export-fmt colors)
+                         (str "Copied palette as " (palette-export-label export-fmt)))}
+            (:clipboard icons) "Copy All"]
+           [:button.btn.btn-secondary.btn-compact
+            {:type "button"
+             :on-click #(download-palette-svg! colors)}
+            (:download icons) "Download SVG"]]]])]]))
+
+(defn palette-section []
+  (r/create-class
+   {:display-name "palette-section"
+    :component-did-mount
+    (fn [_]
+      (.addEventListener js/window "keydown" handle-palette-keydown))
+    :component-will-unmount
+    (fn [_]
+      (.removeEventListener js/window "keydown" handle-palette-keydown))
+    :reagent-render palette-section-render}))
 
 (def nav-items
   [{:id "picker"    :icon :target      :label "Picker"}
