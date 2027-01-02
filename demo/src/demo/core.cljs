@@ -3,8 +3,7 @@
    [clojure.string :as str]
    [jon.color-tools :as color]
    [reagent.core :as r]
-   [reagent.dom.client :as rdomc]
-   [demo.sitetools :refer [start!]]))
+   [reagent.dom.client :as rdomc]))
 
 (def default-color "#3498db")
 (def default-converter-input "rgb(52, 152, 219)")
@@ -149,7 +148,6 @@
    :check [icon [:polyline {:points "20 6 9 17 4 12"}]]
    :x [icon [:g [:line {:x1 "18" :y1 "6" :x2 "6" :y2 "18"}]
              [:line {:x1 "6" :y1 "6" :x2 "18" :y2 "18"}]]]
-   :heart [icon [:path {:d "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"}]]
    :shuffle [icon [:g [:polyline {:points "16 3 21 3 21 8"}]
                    [:line {:x1 "4" :y1 "20" :x2 "21" :y2 "3"}]
                    [:polyline {:points "21 16 21 21 16 21"}]
@@ -182,12 +180,31 @@
   [attrs & children]
   (into [:button (merge {:type "button"} attrs)] children))
 
+(defn- trim-decimal [n decimals]
+  (-> (.toFixed n decimals)
+      (str/replace #"\.?0+$" "")))
+
+(defn- format-rgb [rgb]
+  (let [[r g b] (color/round-coords rgb {:decimal-places 4})]
+    (str "rgb(" r ", " g ", " b ")")))
+
+(defn- format-rgba [rgba]
+  (let [[r g b a] (color/round-coords rgba {:decimal-places 4})]
+    (str "rgba(" r ", " g ", " b ", " (trim-decimal a 3) ")")))
+
+(defn- format-hsl [hsl]
+  (let [[h s l] (color/round-coords hsl {:decimal-places 2})]
+    (str "hsl(" h "°, " s "%, " l "%)")))
+
+(defn- format-hsv [hsv]
+  (let [[h s v] (color/round-coords hsv {:decimal-places 2})]
+    (str "hsv(" h "°, " s "%, " v "%)")))
+
 (defn copyable-color [color-val]
   (let [format @format-cursor
         hex (if (string? color-val) color-val (color/->hex color-val))
         display-text (if (= format "rgba")
-                       (let [rgba (color/->rgba hex)]
-                         (str "rgba(" (nth rgba 0) ", " (nth rgba 1) ", " (nth rgba 2) ", " (or (nth rgba 3) 1) ")"))
+                       (format-rgba (color/->rgba hex))
                        (.toUpperCase hex))
         text-color (color/get-contrast-text hex)]
     [:button.copyable-color
@@ -213,6 +230,39 @@
          (with-control-id control id)]
         trailing))
 
+(defn- color-field
+  [{:keys [id label value path]} & trailing]
+  (apply labeled-field
+         {:id id :label label}
+         [:input {:type "color"
+                  :value value
+                  :on-change #(swap! state assoc-in path (-> % .-target .-value))}]
+         trailing))
+
+(defn- range-field
+  [{:keys [id label value path min max step aria-valuetext]} & trailing]
+  (apply labeled-field
+         {:id id :label label}
+         [:input (cond-> {:type "range"
+                          :min min
+                          :max max
+                          :value value
+                          :on-change #(swap! state assoc-in path (js/parseInt (-> % .-target .-value)))}
+                   step (assoc :step step)
+                   aria-valuetext (assoc :aria-valuetext aria-valuetext))]
+         trailing))
+
+(defn- select-field
+  [{:keys [id label value path options]} & trailing]
+  (apply labeled-field
+         {:id id :label label}
+         (into [:select {:value value
+                         :on-change #(swap! state assoc-in path (-> % .-target .-value))}]
+               (for [[opt-val opt-label] options]
+                 ^{:key opt-val}
+                 [:option {:value opt-val} opt-label]))
+         trailing))
+
 (defn- format-oklab
   "Format Oklab coordinates as CSS oklab(), with lightness as a percentage."
   [[l a b]]
@@ -227,23 +277,11 @@
         [c] (color/round-coords [c] {:decimal-places 4})]
     (str "oklch(" l% "% " c " " h ")")))
 
-(defn- format-selector []
-  [labeled-field {:id "picker-format" :label "Display Format:"}
-   [:select {:value @format-cursor
-             :on-change #(swap! state assoc :format (-> % .-target .-value))}
-    [:option {:value "hex"} "HEX"]
-    [:option {:value "rgba"} "RGBA"]]])
-
 (defn color-picker-section []
   (let [hex @color-picker-cursor
         rgb (color/->rgb hex)
-        ;; ->hsl and ->hsv return [h s l] and [h s v] vectors, not maps
-        [h s l] (color/round-coords
-                 (color/rgb->hsl rgb {:full-precision? true})
-                 {:decimal-places 2})
-        [hsv-h hsv-s v] (color/round-coords
-                         (color/rgb->hsv rgb {:full-precision? true})
-                         {:decimal-places 2})
+        hsl (color/rgb->hsl rgb {:full-precision? true})
+        hsv (color/rgb->hsv rgb {:full-precision? true})
         text-color (color/get-contrast-text hex)]
     [:section.section
      [:h2 (:target icons) "Color Picker & Conversions"]
@@ -265,7 +303,12 @@
                                                     (assoc-in [:harmony :base] v)
                                                     (assoc-in [:theme-generator :base] v)
                                                     (assoc-in [:contrast :bg] v))))))}]]
-        [format-selector]]
+        [select-field {:id "picker-format"
+                       :label "Display Format:"
+                       :value @format-cursor
+                       :path [:format]
+                       :options [["hex" "HEX"]
+                                 ["rgba" "RGBA"]]}]]
 
        [:div.color-display {:style {:background-color hex :color text-color}}
         [copyable-color hex]]
@@ -276,13 +319,13 @@
          [:code (.toUpperCase hex)]]
         [:div.conversion-item
          [:strong "RGB"]
-         [:code (str "rgb(" (first rgb) ", " (second rgb) ", " (last rgb) ")")]]
+         [:code (format-rgb rgb)]]
         [:div.conversion-item
          [:strong "HSL"]
-         [:code (str "hsl(" h "°, " s "%, " l "%)")]]
+         [:code (format-hsl hsl)]]
         [:div.conversion-item
          [:strong "HSV"]
-         [:code (str "hsv(" hsv-h "°, " hsv-s "%, " v "%)")]]
+         [:code (format-hsv hsv)]]
         [:div.conversion-item
          [:strong "OKLAB"]
          [:code (format-oklab (color/rgb->oklab rgb))]]
@@ -472,26 +515,6 @@
       (catch :default _
         nil))))
 
-(defn- trim-decimal [n decimals]
-  (-> (.toFixed n decimals)
-      (str/replace #"\.?0+$" "")))
-
-(defn- format-rgb [rgb]
-  (let [[r g b] (color/round-coords rgb {:decimal-places 4})]
-    (str "rgb(" r ", " g ", " b ")")))
-
-(defn- format-rgba [rgba]
-  (let [[r g b a] (color/round-coords rgba {:decimal-places 4})]
-    (str "rgba(" r ", " g ", " b ", " (trim-decimal a 3) ")")))
-
-(defn- format-hsl [hsl]
-  (let [[h s l] (color/round-coords hsl {:decimal-places 2})]
-    (str "hsl(" h "°, " s "%, " l "%)")))
-
-(defn- format-hsv [hsv]
-  (let [[h s v] (color/round-coords hsv {:decimal-places 2})]
-    (str "hsv(" h "°, " s "%, " v "%)")))
-
 (defn- converter-output [label value]
   [:button.converter-output
    {:type "button"
@@ -596,12 +619,8 @@
      [:h2 (:layers icons) "Blending Modes"]
      [:div.card
       [:div.blend-controls
-       [labeled-field {:id "blend-base-color" :label "Base Color:"}
-        [:input {:type "color" :value base
-                 :on-change #(swap! state assoc-in [:blend :base] (-> % .-target .-value))}]]
-       [labeled-field {:id "blend-overlay-color" :label "Overlay Color:"}
-        [:input {:type "color" :value overlay
-                 :on-change #(swap! state assoc-in [:blend :overlay] (-> % .-target .-value))}]]]
+       [color-field {:id "blend-base-color" :label "Base Color:" :value base :path [:blend :base]}]
+       [color-field {:id "blend-overlay-color" :label "Overlay Color:" :value overlay :path [:blend :overlay]}]]
       [:div.blend-results
        [:div.blend-item
         [:h4 "Multiply"]
@@ -625,9 +644,7 @@
     [:section.section
      [:h2 (:grid icons) "Tints, Shades & Tones"]
      [:div.card
-      [labeled-field {:id "tst-base-color" :label "Base Color:"}
-       [:input {:type "color" :value base
-                :on-change #(swap! state assoc-in [:tst :base] (-> % .-target .-value))}]]
+      [color-field {:id "tst-base-color" :label "Base Color:" :value base :path [:tst :base]}]
       [:div.tst-grid
        (doall
         (for [[title label colors] [["Tints (Lighter)" "tint" tints]
@@ -657,23 +674,16 @@
      [:h2 (:activity icons) "Interpolation & Gradients"]
      [:div.card
       [:div.gradient-controls
-       [labeled-field {:id "gradient-start-color" :label "Start Color:"}
-        [:input {:type "color" :value start
-                 :on-change #(swap! state assoc-in [:gradient :start] (-> % .-target .-value))}]]
-       [labeled-field {:id "gradient-end-color" :label "End Color:"}
-        [:input {:type "color" :value end
-                 :on-change #(swap! state assoc-in [:gradient :end] (-> % .-target .-value))}]]
-       [labeled-field {:id "gradient-steps" :label "Steps:"}
-        [:input {:type "range" :min 3 :max 20 :value steps
-                 :aria-valuetext (str steps " steps")
-                 :on-change #(swap! state assoc-in [:gradient :steps] (js/parseInt (-> % .-target .-value)))}]
+       [color-field {:id "gradient-start-color" :label "Start Color:" :value start :path [:gradient :start]}]
+       [color-field {:id "gradient-end-color" :label "End Color:" :value end :path [:gradient :end]}]
+       [range-field {:id "gradient-steps" :label "Steps:" :min 3 :max 20 :value steps
+                     :aria-valuetext (str steps " steps") :path [:gradient :steps]}
         [:span steps]]
-       [labeled-field {:id "gradient-color-space" :label "Color Space:"}
-        [:select {:value space
-                  :on-change #(swap! state assoc-in [:gradient :space] (-> % .-target .-value))}
-         [:option {:value "rgb"} "RGB"]
-         [:option {:value "hsl"} "HSL"]
-         [:option {:value "hsv"} "HSV"]]]]
+       [select-field {:id "gradient-color-space" :label "Color Space:" :value space
+                      :path [:gradient :space]
+                      :options [["rgb" "RGB"]
+                                ["hsl" "HSL"]
+                                ["hsv" "HSV"]]}]]
       [:div.gradient-display
        (doall (map-indexed (fn [i c]
                              ^{:key i}
@@ -692,21 +702,13 @@
      [:h2 (:droplet icons) "Alpha Blending & Compositing"]
      [:div.card
       [:div.alpha-controls
-       [labeled-field {:id "alpha-base-color" :label "Base Color:"}
-        [:input {:type "color" :value base
-                 :on-change #(swap! state assoc-in [:alpha :base] (-> % .-target .-value))}]]
-       [labeled-field {:id "alpha-base-opacity" :label "Base Opacity:"}
-        [:input {:type "range" :min 0 :max 100 :value alpha-base
-                 :aria-valuetext (str alpha-base "% opacity")
-                 :on-change #(swap! state assoc-in [:alpha :alpha-base] (js/parseInt (-> % .-target .-value)))}]
+       [color-field {:id "alpha-base-color" :label "Base Color:" :value base :path [:alpha :base]}]
+       [range-field {:id "alpha-base-opacity" :label "Base Opacity:" :min 0 :max 100 :value alpha-base
+                     :aria-valuetext (str alpha-base "% opacity") :path [:alpha :alpha-base]}
         [:span (.toFixed a-base 2)]]
-       [labeled-field {:id "alpha-overlay-color" :label "Overlay Color:"}
-        [:input {:type "color" :value overlay
-                 :on-change #(swap! state assoc-in [:alpha :overlay] (-> % .-target .-value))}]]
-       [labeled-field {:id "alpha-overlay-opacity" :label "Overlay Opacity:"}
-        [:input {:type "range" :min 0 :max 100 :value alpha-overlay
-                 :aria-valuetext (str alpha-overlay "% opacity")
-                 :on-change #(swap! state assoc-in [:alpha :alpha-overlay] (js/parseInt (-> % .-target .-value)))}]
+       [color-field {:id "alpha-overlay-color" :label "Overlay Color:" :value overlay :path [:alpha :overlay]}]
+       [range-field {:id "alpha-overlay-opacity" :label "Overlay Opacity:" :min 0 :max 100 :value alpha-overlay
+                     :aria-valuetext (str alpha-overlay "% opacity") :path [:alpha :alpha-overlay]}
         [:span (.toFixed a-overlay 2)]]]
       [:div.alpha-result
        [:div.alpha-preview
@@ -728,21 +730,17 @@
 (defn delta-section []
   (let [{:keys [color1 color2]} @delta-cursor
         de (color/delta-e color1 color2)
-        [interpretation _] (cond
-                             (< de 1) ["Not perceptible by human eyes" "excellent"]
-                             (< de 2) ["Perceptible through close observation" "good"]
-                             (< de 10) ["Perceptible at a glance" "fair"]
-                             :else ["Colors are significantly different" "poor"])]
+        interpretation (cond
+                         (< de 1) "Not perceptible by human eyes"
+                         (< de 2) "Perceptible through close observation"
+                         (< de 10) "Perceptible at a glance"
+                         :else "Colors are significantly different")]
     [:section.section
      [:h2 (:eye icons) "Perceptual Color Difference (Delta E)"]
      [:div.card
       [:div.delta-controls
-       [labeled-field {:id "delta-color-1" :label "Color 1:"}
-        [:input {:type "color" :value color1
-                 :on-change #(swap! state assoc-in [:delta :color1] (-> % .-target .-value))}]]
-       [labeled-field {:id "delta-color-2" :label "Color 2:"}
-        [:input {:type "color" :value color2
-                 :on-change #(swap! state assoc-in [:delta :color2] (-> % .-target .-value))}]]]
+       [color-field {:id "delta-color-1" :label "Color 1:" :value color1 :path [:delta :color1]}]
+       [color-field {:id "delta-color-2" :label "Color 2:" :value color2 :path [:delta :color2]}]]
       [:div.delta-result
        [:h3 "Delta E (CIE76)"]
        [:div.delta-value (.toFixed de 2)]
@@ -776,10 +774,9 @@
     [:section.section
      [:h2 (:thermometer icons) "Color Temperature (Kelvin)"]
      [:div.card
-      [labeled-field {:id "kelvin-temperature" :label "Temperature (K):"}
-       [:input {:type "range" :min 1000 :max 15000 :step 100 :value temp
-                :aria-valuetext (str temp " Kelvin")
-                :on-change #(swap! state assoc-in [:kelvin :temp] (js/parseInt (-> % .-target .-value)))}]
+      [range-field {:id "kelvin-temperature" :label "Temperature (K):"
+                    :min 1000 :max 15000 :step 100 :value temp
+                    :aria-valuetext (str temp " Kelvin") :path [:kelvin :temp]}
        [:span (str temp "K")]]
       [:div.kelvin-display
        [:div.kelvin-swatch-container
@@ -849,26 +846,14 @@
      [:h2 (:box icons) "Accessible Theme Generator"]
      [:div.card
       [:div.theme-controls
-       [labeled-field {:id "theme-brand-color" :label "Brand Color:"}
-        [:input {:type "color" :value base
-                 :on-change #(swap! state assoc-in
-                                    [:theme-generator :base]
-                                    (-> % .-target .-value))}]]
-       [labeled-field {:id "theme-mode" :label "Mode:"}
-        [:select {:value mode
-                  :on-change #(swap! state assoc-in
-                                     [:theme-generator :mode]
-                                     (-> % .-target .-value))}
-         [:option {:value "light"} "Light"]
-         [:option {:value "dark"} "Dark"]]]
-       [labeled-field {:id "theme-contrast" :label "Contrast:"}
-        [:select {:value level
-                  :on-change #(swap! state assoc-in
-                                     [:theme-generator :level]
-                                     (-> % .-target .-value))}
-         [:option {:value "aa"} "WCAG AA"]
-         [:option {:value "aa-large"} "WCAG AA Large"]
-         [:option {:value "aaa"} "WCAG AAA"]]]]
+       [color-field {:id "theme-brand-color" :label "Brand Color:" :value base :path [:theme-generator :base]}]
+       [select-field {:id "theme-mode" :label "Mode:" :value mode :path [:theme-generator :mode]
+                      :options [["light" "Light"]
+                                ["dark" "Dark"]]}]
+       [select-field {:id "theme-contrast" :label "Contrast:" :value level :path [:theme-generator :level]
+                      :options [["aa" "WCAG AA"]
+                                ["aa-large" "WCAG AA Large"]
+                                ["aaa" "WCAG AAA"]]}]]
       [:div.theme-preview {:style preview-style}
        [:div.theme-preview__panel {:style {:background (:surface tokens)
                                            :color (:on-surface tokens)}}
@@ -936,13 +921,9 @@
      [:h2 (:contrast icons) "Accessibility & Contrast"]
      [:div.card
       [:div.contrast-controls
-       [labeled-field {:id "contrast-background" :label "Background:"}
-        [:input {:type "color" :value bg
-                 :on-change #(swap! state assoc-in [:contrast :bg] (-> % .-target .-value))}]
+       [color-field {:id "contrast-background" :label "Background:" :value bg :path [:contrast :bg]}
         [copyable-color bg]]
-       [labeled-field {:id "contrast-foreground" :label "Foreground:"}
-        [:input {:type "color" :value fg
-                 :on-change #(swap! state assoc-in [:contrast :fg] (-> % .-target .-value))}]
+       [color-field {:id "contrast-foreground" :label "Foreground:" :value fg :path [:contrast :fg]}
         [copyable-color fg]]]
       [:div.contrast-result
        [:div.contrast-ratio-display
@@ -972,9 +953,7 @@
     [:section.section
      [:h2 (:aperture icons) "Color Harmony"]
      [:div.card
-      [labeled-field {:id "harmony-base-color" :label "Base Color:"}
-       [:input {:type "color" :value base
-                :on-change #(swap! state assoc-in [:harmony :base] (-> % .-target .-value))}]]
+      [color-field {:id "harmony-base-color" :label "Base Color:" :value base :path [:harmony :base]}]
       [:div.harmony-grid
        [:div.harmony-section
         [:h4 "Complementary"]
@@ -1115,11 +1094,13 @@
   (when-let [el (js/document.getElementById "theme-toggle-mount")]
     (rdomc/create-root el)))
 
+(defonce app-root
+  (when-let [el (js/document.getElementById "app")]
+    (rdomc/create-root el)))
+
 (defn init []
   (init-theme!)
   (when toggle-root
     (rdomc/render toggle-root [theme-toggle]))
-  (start! {:body [#'app]
-           :title-prefix "Reagent: "
-           :css-infiles ["site/public/css/examples.css"
-                         "site/public/css/main.css"]}))
+  (when app-root
+    (rdomc/render app-root [app])))

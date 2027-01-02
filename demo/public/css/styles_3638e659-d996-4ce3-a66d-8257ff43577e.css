@@ -10,7 +10,6 @@
   --bg-base: #0b1721;
   --bg-raised: #112230;
   --bg-surface: #172b3b;
-  --bg-overlay: rgba(17, 34, 48, 0.92);
 
   --accent: #e9c46a;
   --accent-glow: rgba(233, 196, 106, 0.12);
@@ -28,13 +27,7 @@
   --border: rgba(233, 238, 241, 0.13);
   --border-accent: rgba(233, 196, 106, 0.4);
 
-  --shadow-sm: none;
-  --shadow-md: none;
-  --shadow-lg: none;
-
   --radius: 2px;
-  --radius-sm: 2px;
-  --radius-xs: 2px;
 
   --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
@@ -62,7 +55,6 @@
   --bg-base: #eff1ef;
   --bg-raised: #f8f9f8;
   --bg-surface: #e2e6e7;
-  --bg-overlay: rgba(248, 249, 248, 0.94);
 
   --accent: #163b57;
   --accent-glow: rgba(22, 59, 87, 0.08);
@@ -104,7 +96,7 @@
   color: var(--text-secondary);
   font-size: 1.6rem;
   padding: 0.35rem;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -154,7 +146,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .theme-toggle:not(.theme-toggle--force-motion) * {
+  .theme-toggle * {
     transition: none !important;
   }
 }
@@ -196,11 +188,6 @@ body {
     color 0.35s;
 }
 
-/* Atmospheric background */
-body::before {
-  content: none;
-}
-
 /* ---- Focus visible ---- */
 
 :is(
@@ -228,7 +215,7 @@ body::before {
   background: var(--sand);
   color: var(--ink-on-sand);
   padding: 0.5rem 1rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   font-weight: 600;
   z-index: 998;
   text-decoration: none;
@@ -475,7 +462,7 @@ main.container {
   width: 100%;
   height: 52px;
   border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   cursor: pointer;
   background: var(--bg-surface);
   transition: border-color 0.2s;
@@ -502,7 +489,7 @@ main.container {
   width: 100%;
   padding: 0.65rem 0.85rem;
   border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   font-family: var(--font-display);
   font-size: 0.9rem;
   background: var(--bg-surface);
@@ -531,13 +518,12 @@ main.container {
 
 .color-display {
   height: 180px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 1.3rem;
   font-weight: 700;
-  box-shadow: var(--shadow-md);
   position: relative;
   overflow: hidden;
 }
@@ -546,7 +532,7 @@ main.container {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   border: 1px solid rgba(255, 255, 255, 0.1);
   pointer-events: none;
 }
@@ -561,7 +547,7 @@ main.container {
 .conversion-item {
   background: var(--bg-surface);
   padding: 1rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   text-align: center;
   border: 1px solid var(--border);
 }
@@ -579,7 +565,7 @@ main.container {
   font-family: var(--font-mono);
   background: var(--bg-base);
   padding: 0.4rem 0.6rem;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius);
   display: block;
   font-size: 0.85rem;
   color: var(--accent-text);
@@ -619,7 +605,7 @@ main.container {
 .converter-panel {
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--bg-surface);
   padding: 1rem;
 }
@@ -648,7 +634,7 @@ main.container {
   min-height: 96px;
   resize: vertical;
   border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--bg-base);
   color: var(--text-primary);
   font-family: var(--font-mono);
@@ -673,7 +659,7 @@ main.container {
 .converter-example {
   min-height: 36px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius);
   background: var(--bg-base);
   color: var(--text-secondary);
   font-size: 0.78rem;
@@ -705,13 +691,12 @@ main.container {
 
 .converter-preview {
   min-height: 220px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   gap: 0.2rem;
   padding: 1rem;
-  box-shadow: var(--shadow-md);
   position: relative;
   overflow: hidden;
 }
@@ -727,7 +712,7 @@ main.container {
 
 .converter-preview__source {
   width: fit-content;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius);
   padding: 0.2rem 0.45rem;
   background: rgba(0, 0, 0, 0.22);
   color: inherit;
@@ -792,7 +777,7 @@ main.container {
   justify-content: center;
   gap: 0.3rem;
   border: 1px dashed var(--border-accent);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   color: var(--text-secondary);
   text-align: center;
 }
@@ -816,7 +801,7 @@ main.container {
   min-height: 54px;
   padding: 0.7rem 0.8rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius);
   background: var(--bg-surface);
   text-align: left;
   transition:
@@ -882,9 +867,8 @@ main.container {
 
 .blend-swatch {
   height: 90px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   margin-bottom: 0.5rem;
-  box-shadow: var(--shadow-sm);
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
@@ -912,8 +896,7 @@ main.container {
 .tst-swatch {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -953,9 +936,8 @@ main.container {
   grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
   gap: 0;
   height: 72px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: var(--shadow-md);
   margin-bottom: 1rem;
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
@@ -980,13 +962,12 @@ main.container {
   background: var(--bg-base);
   color: var(--accent-text);
   padding: 0.2rem 0.5rem;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius);
   font-family: var(--font-mono);
   font-size: 0.7rem;
   white-space: nowrap;
   margin-bottom: 0.3rem;
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
 }
 
 /* ---- Alpha Blending ---- */
@@ -1017,8 +998,7 @@ main.container {
 
 .alpha-swatch {
   height: 110px;
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius);
   margin-bottom: 0.5rem;
   background-image:
     linear-gradient(45deg, #2a2a2a 25%, transparent 25%),
@@ -1038,7 +1018,7 @@ main.container {
 .alpha-swatch-inner {
   width: 100%;
   height: 100%;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
 }
 
 /* ---- Delta E ---- */
@@ -1054,7 +1034,7 @@ main.container {
   text-align: center;
   padding: 2rem;
   background: var(--bg-surface);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   border: 1px solid var(--border);
 }
 
@@ -1110,7 +1090,7 @@ main.container {
 .kelvin-info-item {
   background: var(--bg-surface);
   padding: 0.85rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   border: 1px solid var(--border);
 }
 
@@ -1134,7 +1114,7 @@ main.container {
   width: 100%;
   background: var(--bg-surface);
   padding: 0.85rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   cursor: pointer;
   transition: all 0.25s var(--ease-out);
   text-align: center;
@@ -1144,7 +1124,6 @@ main.container {
 .kelvin-preset:hover,
 .kelvin-preset:focus-visible {
   transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
   border-color: var(--border-accent);
 }
 
@@ -1157,9 +1136,8 @@ main.container {
 .kelvin-preset-swatch {
   display: block;
   height: 50px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius);
   margin-bottom: 0.5rem;
-  box-shadow: var(--shadow-sm);
 }
 
 .kelvin-preset strong {
@@ -1187,7 +1165,7 @@ main.container {
   margin-bottom: 1.25rem;
   background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
 }
 
 .theme-controls .input-group {
@@ -1195,19 +1173,17 @@ main.container {
 }
 
 .theme-preview {
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   padding: 1rem;
   margin-bottom: 1.25rem;
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
 }
 
 .theme-preview__panel {
   max-width: 720px;
   padding: 1.35rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: var(--shadow-sm);
 }
 
 .theme-preview__eyebrow {
@@ -1241,9 +1217,8 @@ main.container {
   min-width: 94px;
   min-height: 38px;
   padding: 0.55rem 0.9rem;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius);
   font-weight: 700;
-  box-shadow: var(--shadow-sm);
 }
 
 .token-grid {
@@ -1256,7 +1231,7 @@ main.container {
 .token-card {
   background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   padding: 1rem;
 }
 
@@ -1300,7 +1275,7 @@ main.container {
   padding: 0.6rem 0.7rem;
   background: var(--bg-base);
   border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius);
   text-align: left;
   transition:
     border-color 0.2s var(--ease-out),
@@ -1317,7 +1292,6 @@ main.container {
   height: 24px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: var(--shadow-sm);
 }
 
 .token-chip__label {
@@ -1339,7 +1313,6 @@ main.container {
   height: 18px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: var(--shadow-sm);
 }
 
 .token-contrast-row {
@@ -1351,7 +1324,7 @@ main.container {
   padding: 0.65rem 0.75rem;
   background: var(--bg-base);
   border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius);
   margin-bottom: 0.5rem;
 }
 
@@ -1405,7 +1378,7 @@ main.container {
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   transition: transform 0.18s var(--ease-out);
 }
@@ -1443,7 +1416,7 @@ main.container {
   text-align: center;
   padding: 1.75rem;
   background: var(--bg-surface);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   border: 1px solid var(--border);
 }
 
@@ -1463,7 +1436,7 @@ main.container {
 
 .wcag-item {
   padding: 1rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   text-align: center;
   border: 1px solid transparent;
 }
@@ -1509,7 +1482,7 @@ main.container {
 
 .contrast-preview {
   padding: 1.75rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   text-align: center;
   font-size: 1.3rem;
   font-weight: 600;
@@ -1542,7 +1515,7 @@ main.container {
 .copyable-color {
   padding: 0.65rem 0.85rem;
   gap: 6px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   cursor: pointer;
   display: flex;
   justify-content: space-between;
@@ -1550,7 +1523,6 @@ main.container {
   font-family: var(--font-mono);
   font-weight: 500;
   font-size: 0.85rem;
-  box-shadow: var(--shadow-sm);
   transition:
     transform 0.15s var(--ease-out),
     box-shadow 0.15s var(--ease-out);
@@ -1573,7 +1545,6 @@ main.container {
 
 .copyable-color:hover {
   transform: scale(1.03);
-  box-shadow: var(--shadow-md);
 }
 
 .copyable-color:active {
@@ -1627,7 +1598,6 @@ main.container {
   height: 280px;
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: var(--shadow-lg);
   margin-bottom: 1.25rem;
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
@@ -1708,13 +1678,6 @@ main.container {
   letter-spacing: 0.02em;
 }
 
-.palette-swatch__name {
-  font-size: 0.65rem;
-  font-weight: 500;
-  opacity: 0.65;
-  text-transform: capitalize;
-}
-
 .palette-export {
   display: flex;
   justify-content: flex-end;
@@ -1789,7 +1752,7 @@ main.container {
   width: 100%;
   border-collapse: collapse;
   overflow: hidden;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
 }
 
 .conversion-table th,
@@ -1908,7 +1871,6 @@ main.container {
   font-weight: 500;
   padding: 0.6rem 1.25rem;
   border-radius: 99px;
-  box-shadow: var(--shadow-lg);
   z-index: 999;
   pointer-events: none;
   white-space: nowrap;

@@ -51,7 +51,7 @@ jobs:
         run: cljfmt check
 
       - name: Run clj-kondo linter
-        run: clj-kondo --lint src test
+        run: clj-kondo --lint src test demo/src
 
       - name: Check for reflection warnings
         run: |
