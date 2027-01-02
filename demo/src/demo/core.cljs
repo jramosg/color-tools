@@ -182,13 +182,19 @@
   [attrs & children]
   (into [:button (merge {:type "button"} attrs)] children))
 
+(defn- format-display-color
+  "Format a color value according to the global Display Format (:format in state)."
+  ([color-val] (format-display-color color-val @format-cursor))
+  ([color-val fmt]
+   (let [hex (if (string? color-val) color-val (color/->hex color-val))]
+     (if (= fmt "rgba")
+       (let [rgba (color/->rgba hex)]
+         (str "rgba(" (nth rgba 0) ", " (nth rgba 1) ", " (nth rgba 2) ", " (or (nth rgba 3) 1) ")"))
+       (.toUpperCase hex)))))
+
 (defn copyable-color [color-val]
-  (let [format @format-cursor
-        hex (if (string? color-val) color-val (color/->hex color-val))
-        display-text (if (= format "rgba")
-                       (let [rgba (color/->rgba hex)]
-                         (str "rgba(" (nth rgba 0) ", " (nth rgba 1) ", " (nth rgba 2) ", " (or (nth rgba 3) 1) ")"))
-                       (.toUpperCase hex))
+  (let [hex (if (string? color-val) color-val (color/->hex color-val))
+        display-text (format-display-color hex)
         text-color (color/get-contrast-text hex)]
     [:button.copyable-color
      {:style {:background-color hex
@@ -228,67 +234,26 @@
     (str "oklch(" l% "% " c " " h ")")))
 
 (defn- format-selector []
-  [labeled-field {:id "picker-format" :label "Display Format:"}
-   [:select {:value @format-cursor
-             :on-change #(swap! state assoc :format (-> % .-target .-value))}
+  [:div.format-bar
+   [:label {:for "display-format"} "Display Format"]
+   [:select#display-format
+    {:value @format-cursor
+     :on-change #(swap! state assoc :format (-> % .-target .-value))}
     [:option {:value "hex"} "HEX"]
     [:option {:value "rgba"} "RGBA"]]])
 
-(defn color-picker-section []
-  (let [hex @color-picker-cursor
-        rgb (color/->rgb hex)
-        ;; ->hsl and ->hsv return [h s l] and [h s v] vectors, not maps
-        [h s l] (color/round-coords
-                 (color/rgb->hsl rgb {:full-precision? true})
-                 {:decimal-places 2})
-        [hsv-h hsv-s v] (color/round-coords
-                         (color/rgb->hsv rgb {:full-precision? true})
-                         {:decimal-places 2})
-        text-color (color/get-contrast-text hex)]
-    [:section.section
-     [:h2 (:target icons) "Color Picker & Conversions"]
-     [:div.card
-      [:div.color-picker-grid
-       [:div
-        [labeled-field {:id "picker-color" :label "Pick a color:"}
-         [:input {:type "color"
-                  :value hex
-                  :on-change (fn [e]
-                               (let [v (-> e .-target .-value)]
-                                 (swap! state (fn [m]
-                                                (-> m
-                                                    (assoc :color-picker v)
-                                                    (assoc-in [:blend :base] v)
-                                                    (assoc-in [:tst :base] v)
-                                                    (assoc-in [:gradient :start] v)
-                                                    (assoc-in [:alpha :base] v)
-                                                    (assoc-in [:harmony :base] v)
-                                                    (assoc-in [:theme-generator :base] v)
-                                                    (assoc-in [:contrast :bg] v))))))}]]
-        [format-selector]]
-
-       [:div.color-display {:style {:background-color hex :color text-color}}
-        [copyable-color hex]]
-
-       [:div.conversions
-        [:div.conversion-item
-         [:strong "HEX"]
-         [:code (.toUpperCase hex)]]
-        [:div.conversion-item
-         [:strong "RGB"]
-         [:code (str "rgb(" (first rgb) ", " (second rgb) ", " (last rgb) ")")]]
-        [:div.conversion-item
-         [:strong "HSL"]
-         [:code (str "hsl(" h "°, " s "%, " l "%)")]]
-        [:div.conversion-item
-         [:strong "HSV"]
-         [:code (str "hsv(" hsv-h "°, " hsv-s "%, " v "%)")]]
-        [:div.conversion-item
-         [:strong "OKLAB"]
-         [:code (format-oklab (color/rgb->oklab rgb))]]
-        [:div.conversion-item
-         [:strong "OKLCH"]
-         [:code (format-oklch (color/rgb->oklch rgb))]]]]]]))
+(defn- sync-downstream-color [m hex]
+  (let [normalized (str/lower-case hex)]
+    (-> m
+        (assoc :color-picker normalized)
+        (assoc-in [:blend :base] normalized)
+        (assoc-in [:tst :base] normalized)
+        (assoc-in [:gradient :start] normalized)
+        (assoc-in [:alpha :base] normalized)
+        (assoc-in [:harmony :base] normalized)
+        (assoc-in [:theme-generator :base] normalized)
+        (assoc-in [:contrast :bg] normalized)
+        (update :palette #(with-palette-colors (assoc % :base normalized))))))
 
 (def converter-format-options
   [{:value "auto" :label "Auto"}
@@ -512,29 +477,52 @@
       [:div.converter-channel__fill
        {:style {:width (str pct "%") :background color-val}}]]]))
 
-(defn converter-section []
-  (let [{:keys [input format]} @converter-cursor
+(defn- apply-studio-input! [input format]
+  (let [result (parse-color-input input format)]
+    (swap! state (fn [m]
+                   (let [m' (assoc m :converter {:input input :format format})]
+                     (if-let [hex (:hex result)]
+                       (sync-downstream-color m' hex)
+                       m'))))))
+
+(defn color-studio-section []
+  (let [picker-hex @color-picker-cursor
+        {:keys [input format]} @converter-cursor
         result (parse-color-input input format)
         {:keys [hex rgb rgba hsl hsv oklab oklch clamped? contrast source]} result
         [r g b] rgb
         [h s l] hsl]
     [:section.section.converter-section
-     [:h2 (:repeat icons) "Color Format Converter"]
+     [:h2 (:target icons) "Color Studio"]
      [:div.card.converter-card
       [:div.converter-layout
        [:div.converter-panel.converter-panel--input
         [:div.converter-field
-         [:label {:for "color-converter-input"}
-          "Paste a color value"]
-         [:textarea#color-converter-input.converter-input
+         [:div.studio-input-header
+          [:div.studio-input-title
+           [:input#studio-color-picker.studio-color-swatch
+            {:type "color"
+             :value picker-hex
+             :title "Pick a color"
+             :aria-label "Pick a color"
+             :on-change (fn [e]
+                          (let [v (-> e .-target .-value)]
+                            (swap! state
+                                   (fn [m]
+                                     (-> m
+                                         (assoc :converter {:input (.toUpperCase v)
+                                                            :format "auto"})
+                                         (sync-downstream-color v))))))}]
+           [:label {:for "color-studio-input"}
+            "Pick or paste a color"]]
+          [:span.studio-sync-hint "Syncs to tools below"]]
+         [:textarea#color-studio-input.converter-input
           {:value input
            :rows 3
            :spell-check false
            :placeholder (str "#3498db, rgb(52, 152, 219), hsl(204, 70%, 53%), "
                              "oklch(60% 0.12 245)")
-           :on-change #(swap! state assoc-in
-                              [:converter :input]
-                              (-> % .-target .-value))}]]
+           :on-change #(apply-studio-input! (-> % .-target .-value) format)}]]
         [:div.converter-format-tabs
          (doall
           (for [{:keys [value label]} converter-format-options]
@@ -542,7 +530,7 @@
             [:button.converter-format-tab
              {:type "button"
               :class (when (= format value) "is-active")
-              :on-click #(swap! state assoc-in [:converter :format] value)}
+              :on-click #(apply-studio-input! input value)}
              label]))]
         [:div.converter-examples
          (doall
@@ -550,8 +538,7 @@
             ^{:key label}
             [:button.converter-example
              {:type "button"
-              :on-click #(swap! state assoc :converter
-                                {:input value :format "auto"})}
+              :on-click #(apply-studio-input! value "auto")}
              label]))]]
        [:div.converter-panel.converter-panel--preview
         (if result
@@ -639,14 +626,14 @@
            [:div.tst-swatches
             (doall (map-indexed (fn [i c]
                                   (let [pct (str (* (inc i) 10) "%")
-                                        hex (.toUpperCase c)]
+                                        formatted (format-display-color c)]
                                     ^{:key i}
                                     [swatch-button
                                      {:class "tst-swatch"
                                       :style {:background c :color (color/get-contrast-text c)}
-                                      :on-click #(copy-to-clipboard hex)
-                                      :title (str "Click to copy " hex)
-                                      :aria-label (str "Copy " pct " " label " " hex)}
+                                      :on-click #(copy-to-clipboard formatted)
+                                      :title (str "Click to copy " formatted)
+                                      :aria-label (str "Copy " pct " " label " " formatted)}
                                      pct]))
                                 colors))]]))]]]))
 
@@ -677,7 +664,8 @@
       [:div.gradient-display
        (doall (map-indexed (fn [i c]
                              ^{:key i}
-                             [:div.gradient-step {:style {:background c :color (color/get-contrast-text c)} :data-color c}])
+                             [:div.gradient-step {:style {:background c :color (color/get-contrast-text c)}
+                                                  :data-color (format-display-color c)}])
                            gradient))]]]))
 
 (defn alpha-section []
@@ -812,21 +800,23 @@
      [:strong.token-contrast-row__ratio (str ratio ":1")]]))
 
 (defn- token-chip [tokens label k]
-  (let [hex (get tokens k)]
+  (let [hex (get tokens k)
+        formatted (format-display-color hex)]
     [:button.token-chip
      {:type "button"
-      :on-click #(copy-to-clipboard (.toUpperCase hex))
+      :on-click #(copy-to-clipboard formatted)
       :title (str "Copy " label " token")
-      :aria-label (str "Copy " label " token " hex)}
+      :aria-label (str "Copy " label " token " formatted)}
      [:span.token-chip__swatch {:style {:background hex}}]
      [:span.token-chip__label label]
-     [:code.token-chip__hex (.toUpperCase hex)]]))
+     [:code.token-chip__hex formatted]]))
 
 (defn- css-vars-text [tokens]
-  (let [css-vars (color/theme->css-vars tokens)]
+  (let [fmt @format-cursor
+        css-vars (color/theme->css-vars tokens)]
     (str ":root {\n"
          (str/join "\n"
-                   (map (fn [[k v]] (str "  " k ": " v ";"))
+                   (map (fn [[k v]] (str "  " k ": " (format-display-color v fmt) ";"))
                         (sort-by key css-vars)))
          "\n}")))
 
@@ -912,15 +902,18 @@
        [:div.theme-scale
         (doall
          (for [k theme-scale-steps
-               :let [hex (get scale k)]]
+               :let [hex (get scale k)
+                     formatted (when hex (format-display-color hex))]]
            (when hex
              ^{:key k}
              [:button.theme-scale__swatch
               {:type "button"
                :style {:background hex :color (color/get-contrast-text hex)}
-               :on-click #(copy-to-clipboard (.toUpperCase hex))}
+               :on-click #(copy-to-clipboard formatted)
+               :title (str "Click to copy " formatted)
+               :aria-label (str "Copy scale " (name k) " " formatted)}
               [:span.theme-scale__step (name k)]
-              [:code.theme-scale__hex (.toUpperCase hex)]])))]]
+              [:code.theme-scale__hex formatted]])))]]
       [:div.palette-export
        [:button.btn.btn-primary
         {:on-click #(copy-to-clipboard (css-vars-text tokens))}
@@ -1048,47 +1041,48 @@
          [:div.palette-display
           (doall (map-indexed
                   (fn [i hex]
-                    (let [upper-hex (.toUpperCase hex)
+                    (let [formatted (format-display-color hex)
                           text-color (color/get-contrast-text hex)]
                       ^{:key i}
                       [swatch-button
                        {:class "palette-swatch"
                         :style {:background hex :color text-color}
-                        :on-click #(copy-to-clipboard upper-hex)
-                        :title (str "Click to copy " upper-hex)
-                        :aria-label (str "Copy color " upper-hex)}
+                        :on-click #(copy-to-clipboard formatted)
+                        :title (str "Click to copy " formatted)
+                        :aria-label (str "Copy color " formatted)}
                        [:span.palette-swatch__copy {:aria-hidden "true"} (:clipboard icons)]
                        [:span.palette-swatch__label
-                        [:span.palette-swatch__hex upper-hex]]]))
+                        [:span.palette-swatch__hex formatted]]]))
                   colors))]
          [:div.palette-export
           [:button.btn.btn-secondary
            {:on-click #(copy-to-clipboard
-                        (str/join "\n" (map (fn [c] (.toUpperCase c)) colors)))}
+                        (str/join "\n" (map format-display-color colors)))}
            (:clipboard icons) "Copy All"]]])]]))
 
 (def nav-items
-  [{:id "picker"    :icon :target      :label "Picker"}
-   {:id "converter" :icon :repeat      :label "Converter"}
-   {:id "blending"  :icon :layers      :label "Blending"}
-   {:id "tst"       :icon :grid        :label "Tints/Shades"}
-   {:id "gradient"  :icon :activity    :label "Gradients"}
-   {:id "alpha"     :icon :droplet     :label "Alpha"}
-   {:id "delta"     :icon :eye         :label "Delta E"}
-   {:id "kelvin"    :icon :thermometer :label "Kelvin"}
-   {:id "theme"     :icon :box         :label "Theme"}
-   {:id "contrast"  :icon :contrast    :label "Contrast"}
-   {:id "harmony"   :icon :aperture    :label "Harmony"}
-   {:id "palette"   :icon :palette     :label "Palette"}])
+  [{:id "color-studio" :icon :target      :label "Color Studio"}
+   {:id "blending"     :icon :layers      :label "Blending"}
+   {:id "tst"          :icon :grid        :label "Tints/Shades"}
+   {:id "gradient"     :icon :activity    :label "Gradients"}
+   {:id "alpha"        :icon :droplet     :label "Alpha"}
+   {:id "delta"        :icon :eye         :label "Delta E"}
+   {:id "kelvin"       :icon :thermometer :label "Kelvin"}
+   {:id "theme"        :icon :box         :label "Theme"}
+   {:id "contrast"     :icon :contrast    :label "Contrast"}
+   {:id "harmony"      :icon :aperture    :label "Harmony"}
+   {:id "palette"      :icon :palette     :label "Palette"}])
 
 (defn section-nav []
-  [:nav.section-nav {:aria-label "Tool sections"}
-   (doall
-    (for [{:keys [id icon label]} nav-items]
-      ^{:key id}
-      [:a {:href (str "#" id)}
-       (get icons icon)
-       label]))])
+  [:div.section-toolbar
+   [:nav.section-nav {:aria-label "Tool sections"}
+    (doall
+     (for [{:keys [id icon label]} nav-items]
+       ^{:key id}
+       [:a {:href (str "#" id)}
+        (get icons icon)
+        label]))]
+   [format-selector]])
 
 (defn toast-component []
   (when-let [msg @toast]
@@ -1098,8 +1092,10 @@
   [:<>
    [toast-component]
    [section-nav]
-   [:div {:id "picker"}    [color-picker-section]]
-   [:div {:id "converter"} [converter-section]]
+   [:div {:id "color-studio"}
+    [:span.anchor-alias {:id "picker" :aria-hidden "true"}]
+    [:span.anchor-alias {:id "converter" :aria-hidden "true"}]
+    [color-studio-section]]
    [:div {:id "blending"}  [blending-section]]
    [:div {:id "tst"}       [tst-section]]
    [:div {:id "gradient"}  [gradient-section]]
