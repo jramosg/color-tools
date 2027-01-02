@@ -28,10 +28,6 @@
    "silver" "#c0c0c0"
    "teal" "#008080"})
 
-;; =============================================================================
-;; Utility Functions
-;; =============================================================================
-
 (defn clamp
   "Clamp a value between min and max"
   [value min-val max-val]
@@ -173,10 +169,6 @@
    #?(:clj (Integer/parseInt s (or radix 10))
       :cljs (js/parseInt s (or radix 10)))))
 
-;; =============================================================================
-;; Color Format Validation
-;; =============================================================================
-
 (defn valid-hex?
   "Check if string is a valid 3- or 6-digit hex color, with or without a
    leading #. Returns true or false."
@@ -200,25 +192,24 @@
        (let [alpha (nth rgba 3)]
          (and (number? alpha) (<= 0 alpha 1)))))
 
+(defn- valid-cylindrical?
+  [coords]
+  (and (vector? coords)
+       (= 3 (count coords))
+       (let [[h s c3] coords]
+         (and (number? h) (<= 0 h 360)
+              (number? s) (<= 0 s 100)
+              (number? c3) (<= 0 c3 100)))))
+
 (defn valid-hsl?
   "Check if vector is a valid HSL color"
   [hsl]
-  (and (vector? hsl)
-       (= 3 (count hsl))
-       (let [[h s l] hsl]
-         (and (number? h) (<= 0 h 360)
-              (number? s) (<= 0 s 100)
-              (number? l) (<= 0 l 100)))))
+  (valid-cylindrical? hsl))
 
 (defn valid-hsv?
   "Check if vector is a valid HSV color"
   [hsv]
-  (and (vector? hsv)
-       (= 3 (count hsv))
-       (let [[h s v] hsv]
-         (and (number? h) (<= 0 h 360)
-              (number? s) (<= 0 s 100)
-              (number? v) (<= 0 v 100)))))
+  (valid-cylindrical? hsv))
 
 (def ^:private css-number-pattern
   "(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?")
@@ -261,10 +252,6 @@
         (when-let [matches (re-matches css-rgba-pattern css-str)]
           (when-let [alpha (parse-double (nth matches 4))]
             (<= 0 alpha 1))))))
-
-;; =============================================================================
-;; Color Format Conversions
-;; =============================================================================
 
 (defn normalize-hex
   "Normalize hex color to 6 characters with #"
@@ -334,6 +321,25 @@
 ;; The HSL and HSV conversions divide by doubles. Dividing integers is exact
 ;; on the JVM, where (/ 153 255) is the ratio 3/5, and floating point in
 ;; ClojureScript, so the platforms differ in the last bit of every result.
+(defn- rgb-hue [r g b max-val diff]
+  (cond
+    (zero? diff) 0
+    (= max-val r) (mod (/ (- g b) diff) 6)
+    (= max-val g) (+ (/ (- b r) diff) 2)
+    (= max-val b) (+ (/ (- r g) diff) 4)))
+
+(defn- chroma->rgb-coords [h-norm c m]
+  (let [x (* c (- 1 (Math/abs (double (- (mod (* h-norm 6) 2) 1)))))
+        [r' g' b'] (cond
+                     (< h-norm (/ 1.0 6)) [c x 0]
+                     (< h-norm (/ 2.0 6)) [x c 0]
+                     (< h-norm (/ 3.0 6)) [0 c x]
+                     (< h-norm (/ 4.0 6)) [0 x c]
+                     (< h-norm (/ 5.0 6)) [x 0 c]
+                     :else [c 0 x])]
+    (clamp-rgb
+     (mapv double [(* (+ r' m) 255) (* (+ g' m) 255) (* (+ b' m) 255)]))))
+
 (defn- rgb->hsl-coords [rgb]
   {:pre [(valid-rgb? rgb)]}
   (let [[r g b] (map #(/ % 255.0) rgb)
@@ -346,11 +352,7 @@
             (if (< l 0.5)
               (/ diff (+ max-val min-val))
               (/ diff (- 2 max-val min-val))))
-        h (cond
-            (zero? diff) 0
-            (= max-val r) (mod (/ (- g b) diff) 6)
-            (= max-val g) (+ (/ (- b r) diff) 2)
-            (= max-val b) (+ (/ (- r g) diff) 4))]
+        h (rgb-hue r g b max-val diff)]
     (mapv double [(* h 60) (* s 100) (* l 100)])))
 
 (defn rgb->hsl
@@ -367,19 +369,9 @@
         h-norm (/ h 360.0)
         s-norm (/ s 100.0)
         l-norm (/ l 100.0)
-        abs-fn #(if (< % 0) (- %) %)
-        c (* (- 1 (abs-fn (- (* 2 l-norm) 1))) s-norm)
-        x (* c (- 1 (abs-fn (- (mod (* h-norm 6) 2) 1))))
-        m (- l-norm (/ c 2))
-        [r' g' b'] (cond
-                     (< h-norm (/ 1.0 6)) [c x 0]
-                     (< h-norm (/ 2.0 6)) [x c 0]
-                     (< h-norm (/ 3.0 6)) [0 c x]
-                     (< h-norm (/ 4.0 6)) [0 x c]
-                     (< h-norm (/ 5.0 6)) [x 0 c]
-                     :else [c 0 x])]
-    (clamp-rgb
-     (mapv double [(* (+ r' m) 255) (* (+ g' m) 255) (* (+ b' m) 255)]))))
+        c (* (- 1 (Math/abs (double (- (* 2 l-norm) 1)))) s-norm)
+        m (- l-norm (/ c 2))]
+    (chroma->rgb-coords h-norm c m)))
 
 (defn hsl->rgb
   "Convert HSL to RGB, rounded to 8-bit channels by default.
@@ -407,14 +399,9 @@
         max-val (max r g b)
         min-val (min r g b)
         diff (- max-val min-val)
-        v max-val
         s (if (zero? max-val) 0 (/ diff max-val))
-        h (cond
-            (zero? diff) 0
-            (= max-val r) (mod (/ (- g b) diff) 6)
-            (= max-val g) (+ (/ (- b r) diff) 2)
-            (= max-val b) (+ (/ (- r g) diff) 4))]
-    (mapv double [(* h 60) (* s 100) (* v 100)])))
+        h (rgb-hue r g b max-val diff)]
+    (mapv double [(* h 60) (* s 100) (* max-val 100)])))
 
 (defn rgb->hsv
   "Convert RGB to HSV, rounded to whole coordinates by default.
@@ -431,18 +418,8 @@
         s-norm (/ s 100.0)
         v-norm (/ v 100.0)
         c (* v-norm s-norm)
-        abs-fn #(if (< % 0) (- %) %)
-        x (* c (- 1 (abs-fn (- (mod (* h-norm 6) 2) 1))))
-        m (- v-norm c)
-        [r' g' b'] (cond
-                     (< h-norm (/ 1.0 6)) [c x 0]
-                     (< h-norm (/ 2.0 6)) [x c 0]
-                     (< h-norm (/ 3.0 6)) [0 c x]
-                     (< h-norm (/ 4.0 6)) [0 x c]
-                     (< h-norm (/ 5.0 6)) [x 0 c]
-                     :else [c 0 x])]
-    (clamp-rgb
-     (mapv double [(* (+ r' m) 255) (* (+ g' m) 255) (* (+ b' m) 255)]))))
+        m (- v-norm c)]
+    (chroma->rgb-coords h-norm c m)))
 
 (defn hsv->rgb
   "Convert HSV to RGB, rounded to 8-bit channels by default.
@@ -458,10 +435,10 @@
   (-> css-str
       str/trim
       str/lower-case
-      (str/replace #"\s+" " ")     ; collapse whitespace runs first
-      (str/replace #" ?, ?" ",")   ; normalize comma separators
-      (str/replace #"\( ?" "(")    ; remove space after opening paren
-      (str/replace #" ?\)" ")")))  ; remove space before closing paren
+      (str/replace #"\s+" " ")
+      (str/replace #" ?, ?" ",")
+      (str/replace #"\( ?" "(")
+      (str/replace #" ?\)" ")")))
 
 (defn- parse-css-channel [s]
   (if (or (str/index-of s ".")
@@ -471,27 +448,10 @@
     (or (parse-long s) (parse-double s))))
 
 (defn parse-css-color-components
-  "Parse CSS rgb() or rgba() string into color component vector.
-
-  Extracts the color components in a single case-insensitive regex pass.
-  Handles various formatting variations including different spacing and case.
-
-  Args:
-    css-str - A CSS color string in format:
-              - 'rgb(r,g,b)' or 'rgb(r g b)'
-              - 'rgba(r,g,b,a)' or 'rgba(r g b a)'
-              - Case insensitive, flexible whitespace
-
-  Returns:
-    - For rgb(): [r g b] where r, g, b are numbers 0-255
-    - For rgba(): [r g b a] with RGB numbers 0-255 and alpha 0.0-1.0
-    - nil if the string doesn't match expected format or values are out of range
-
-  Examples:
-    (parse-css-color-components \"rgb(255,0,0)\") => [255 0 0]
-    (parse-css-color-components \"RGB( 255 , 0 , 0 )\") => [255 0 0]
-    (parse-css-color-components \"rgba(255,0,0,0.5)\") => [255 0 0 0.5]
-    (parse-css-color-components \"rgb(256,0,0)\") => nil (out of range)"
+  "Parse a CSS rgb() or rgba() string into `[r g b]` or `[r g b a]`, with
+   RGB channels in 0 to 255 and alpha in 0.0 to 1.0. Accepts comma- or
+   space-separated channels with flexible whitespace and case. Returns nil
+   for unrecognized formats or out-of-range values."
   [css-str]
   (when (string? css-str)
     (when-let [[_ r1 g1 b1 r2 g2 b2 a2] (re-matches css-rgb-or-rgba-pattern css-str)]
@@ -526,10 +486,6 @@
     rgba
     (throw (ex-info "Invalid CSS RGBA format" {:input css-str}))))
 
-;; =============================================================================
-;; Colorspace protocol
-;; =============================================================================
-
 (defprotocol Colorspace
   "Convert a value into another colorspace. Implementations follow the
    -><colorspace>-space naming convention."
@@ -548,10 +504,6 @@
      pass :decimal-places to ->css, for display.")
   (->oklab-space [c]
     "Convert c to an Oklab record."))
-
-;; =============================================================================
-;; Color Record Type
-;; =============================================================================
 
 #?(:cljs
    (defn- plain-decimal
@@ -646,17 +598,14 @@
   "Create a Color record from HSL vector"
   [hsl-vec]
   {:pre [(valid-hsl? hsl-vec)]}
-  (let [rgb (hsl->rgb hsl-vec)]
-    (color-from-rgb rgb)))
+  (color-from-rgb (hsl->rgb hsl-vec)))
 
 (defn color-from-hsv
   "Create a Color record from HSV vector"
   [hsv-vec]
   {:pre [(valid-hsv? hsv-vec)]}
-  (let [rgb (hsv->rgb hsv-vec)]
-    (color-from-rgb rgb)))
+  (color-from-rgb (hsv->rgb hsv-vec)))
 
-;; Helper function to normalize color inputs
 (defn- normalize-color-input
   "Convert various color inputs to Color record"
   [color-input]
@@ -700,7 +649,6 @@
     :else (let [{:keys [r g b a]} (normalize-color-input input)]
             [r g b a])))
 
-;; Convenient factory function
 (defn color
   "Create a Color record from various input formats.
    
@@ -760,10 +708,6 @@
   [color]
   (rgb->hsl-coords (->rgb color)))
 
-;; =============================================================================
-;; Color Manipulation
-;; =============================================================================
-
 (defn- adjust-hsl
   "Apply `f` to the HSL coordinates of `color` and return 8-bit RGB
    channels. Works at full precision and rounds once at the end: rounding
@@ -820,10 +764,7 @@
   (let [color-record (normalize-color-input color)
         [r g b] (->rgb color-record)
         inverted [(- 255 r) (- 255 g) (- 255 b)]]
-    (cond
-      (record? color) (color-from-rgb inverted)
-      (string? color) (rgb->hex inverted)
-      (vector? color) inverted)))
+    (like-input color inverted)))
 
 (defn grayscale
   "Convert a color to grayscale"
@@ -835,10 +776,6 @@
     (if (string? color)
       (rgb->hex gray-rgb)
       gray-rgb)))
-
-;; =============================================================================
-;; Color Mixing and Blending
-;; =============================================================================
 
 (defn mix
   "Mix two colors with optional ratio (0-1, default 0.5).
@@ -857,10 +794,6 @@
        (record? color1) (color-from-rgb (mapv round-int mixed))
        (string? color1) (rgb->hex mixed)
        (vector? color1) mixed))))
-
-;; =============================================================================
-;; Contrast and Accessibility
-;; =============================================================================
 
 (defn- to-linear-rgb
   "Remove sRGB gamma encoding from a channel in the 0-1 range."
@@ -1025,10 +958,6 @@
        (> white-ratio black-ratio) "#ffffff"
        :else "#000000"))))
 
-;; =============================================================================
-;; Color Harmony and Palettes
-;; =============================================================================
-
 (defn complementary
   "Get the complementary color"
   [color]
@@ -1064,15 +993,14 @@
   ([color] (monochromatic color 5))
   ([color count]
    (let [count (or count 5)
-         [h s] (hsl-coords color)
-         variations (for [i (range count)
-                          :let [factor (/ i (max 1 (dec count)))
-                                new-l (+ 20 (* 60 factor))
-                                new-s (* s (- 1 (* 0.25 factor)))]]
-                      (if (string? color)
-                        (hsl->hex [h new-s new-l])
-                        (hsl->rgb [h new-s new-l])))]
-     variations)))
+         [h s] (hsl-coords color)]
+     (for [i (range count)
+           :let [factor (/ i (max 1 (dec count)))
+                 new-l (+ 20 (* 60 factor))
+                 new-s (* s (- 1 (* 0.25 factor)))]]
+       (if (string? color)
+         (hsl->hex [h new-s new-l])
+         (hsl->rgb [h new-s new-l]))))))
 
 (defn split-complementary
   "Get split-complementary colors"
@@ -1081,10 +1009,6 @@
    (let [angle (or angle 30)]
      [(adjust-hue color (- 180 angle))
       (adjust-hue color (+ 180 angle))])))
-
-;; =============================================================================
-;; Advanced Palette Generation
-;; =============================================================================
 
 (defn random-color
   "Generate a random color"
@@ -1106,11 +1030,7 @@
      :random (repeatedly (:count options 5) random-color)
      [base-color])))
 
-;; =============================================================================
-;; Accessible Design Tokens
-;; =============================================================================
-
-(declare tint shade tone dark?)
+(declare tint shade tone)
 
 (defn- better-contrast-color
   [background color1 color2]
@@ -1243,10 +1163,6 @@
             (map (fn [[k v]] [(str prefix (name k)) v]) top-level)
             (map (fn [[k v]] [(str prefix "scale-" (name k)) v]) scale))))))
 
-;; =============================================================================
-;; Color Distance and Similarity
-;; =============================================================================
-
 (defn color-distance
   "Calculate Euclidean distance between two colors in RGB space"
   [color1 color2]
@@ -1261,10 +1177,6 @@
   ([color1 color2] (similar? color1 color2 50))
   ([color1 color2 threshold]
    (<= (color-distance color1 color2) (or threshold 50))))
-
-;; =============================================================================
-;; Utility Functions for Color Names
-;; =============================================================================
 
 (def ^:private color-name-rgbs
   (mapv (fn [[color-name hex-val]]
@@ -1301,10 +1213,6 @@
   [color]
   (rgb->name (->rgb color)))
 
-;; =============================================================================
-;; Color Temperature and Warmth
-;; =============================================================================
-
 (defn warm?
   "Check if a color is warm (red/orange/yellow family)"
   [color]
@@ -1320,10 +1228,6 @@
   "Get color temperature as a keyword"
   [color]
   (if (warm? color) :warm :cool))
-
-;; =============================================================================
-;; Color Analysis
-;; =============================================================================
 
 (defn brightness
   "Calculate perceived brightness of a color (0-255)"
@@ -1354,10 +1258,6 @@
   ([color] (muted? color 60))
   ([color threshold] (not (vibrant? color (or threshold 60)))))
 
-;; =============================================================================
-;; Color Blending Modes
-;; =============================================================================
-
 (defn- blend-channel
   "Apply a blend function to a single color channel"
   [base overlay blend-fn]
@@ -1366,54 +1266,32 @@
       (clamp 0 255)
       round-int))
 
+(defn- blend-colors
+  [base-color overlay-color blend-fn]
+  (let [rgb1 (->rgb base-color)
+        rgb2 (->rgb overlay-color)]
+    (like-input base-color
+                (mapv #(blend-channel %1 %2 blend-fn) rgb1 rgb2))))
+
 (defn blend-multiply
   "Blend two colors using multiply mode (darkens)"
   [base-color overlay-color]
-  (let [[r1 g1 b1] (->rgb base-color)
-        [r2 g2 b2] (->rgb overlay-color)
-        blend-fn (fn [a b] (* a b))
-        result [(blend-channel r1 r2 blend-fn)
-                (blend-channel g1 g2 blend-fn)
-                (blend-channel b1 b2 blend-fn)]]
-    (cond
-      (record? base-color) (color-from-rgb result)
-      (string? base-color) (rgb->hex result)
-      (vector? base-color) result)))
+  (blend-colors base-color overlay-color *))
 
 (defn blend-screen
   "Blend two colors using screen mode (lightens)"
   [base-color overlay-color]
-  (let [[r1 g1 b1] (->rgb base-color)
-        [r2 g2 b2] (->rgb overlay-color)
-        blend-fn (fn [a b] (- 1 (* (- 1 a) (- 1 b))))
-        result [(blend-channel r1 r2 blend-fn)
-                (blend-channel g1 g2 blend-fn)
-                (blend-channel b1 b2 blend-fn)]]
-    (cond
-      (record? base-color) (color-from-rgb result)
-      (string? base-color) (rgb->hex result)
-      (vector? base-color) result)))
+  (blend-colors base-color overlay-color
+                (fn [a b] (- 1 (* (- 1 a) (- 1 b))))))
 
 (defn blend-overlay
   "Blend two colors using overlay mode (combines multiply and screen)"
   [base-color overlay-color]
-  (let [[r1 g1 b1] (->rgb base-color)
-        [r2 g2 b2] (->rgb overlay-color)
-        blend-fn (fn [a b]
-                   (if (< a 0.5)
-                     (* 2 a b)
-                     (- 1 (* 2 (- 1 a) (- 1 b)))))
-        result [(blend-channel r1 r2 blend-fn)
-                (blend-channel g1 g2 blend-fn)
-                (blend-channel b1 b2 blend-fn)]]
-    (cond
-      (record? base-color) (color-from-rgb result)
-      (string? base-color) (rgb->hex result)
-      (vector? base-color) result)))
-
-;; =============================================================================
-;; Color Shades and Tints
-;; =============================================================================
+  (blend-colors base-color overlay-color
+                (fn [a b]
+                  (if (< a 0.5)
+                    (* 2 a b)
+                    (- 1 (* 2 (- 1 a) (- 1 b)))))))
 
 (defn tint
   "Create a tint by mixing color with white (lightens while preserving hue)"
@@ -1430,33 +1308,26 @@
   [color amount]
   (mix color "#808080" amount))
 
+(defn- mix-series
+  [mix-fn color count]
+  (let [count (or count 5)]
+    (for [i (range 1 (inc count))]
+      (mix-fn color (/ i count)))))
+
 (defn tints
   "Generate a series of tints (color mixed with white)"
   ([color] (tints color 5))
-  ([color count]
-   (let [count (or count 5)]
-     (for [i (range 1 (inc count))]
-       (tint color (/ i count))))))
+  ([color count] (mix-series tint color count)))
 
 (defn shades
   "Generate a series of shades (color mixed with black)"
   ([color] (shades color 5))
-  ([color count]
-   (let [count (or count 5)]
-     (for [i (range 1 (inc count))]
-       (shade color (/ i count))))))
+  ([color count] (mix-series shade color count)))
 
 (defn tones
   "Generate a series of tones (color mixed with gray)"
   ([color] (tones color 5))
-  ([color count]
-   (let [count (or count 5)]
-     (for [i (range 1 (inc count))]
-       (tone color (/ i count))))))
-
-;; =============================================================================
-;; Alpha Blending and Compositing
-;; =============================================================================
+  ([color count] (mix-series tone color count)))
 
 (def ^:private blend-decimal-places
   "Decimal places alpha-blend gives a translucent string unless the caller
@@ -1485,7 +1356,6 @@
          overlay-rgba (->rgba overlay-color)
          [r1 g1 b1 a1] (mapv inexact base-rgba)
          [r2 g2 b2 a2] (mapv inexact overlay-rgba)
-         ;; Alpha compositing formula
          a-out (+ a2 (* a1 (- 1 a2)))
          blend-channel (fn [c1 c2]
                          (if (zero? a-out)
@@ -1521,10 +1391,6 @@
                          (css-rgba [r g b alpha] options))
        (vector? color) [r g b alpha]))))
 
-;; =============================================================================
-;; Color Interpolation
-;; =============================================================================
-
 (defn interpolate
   "Interpolate between multiple colors at given position (0-1).
    Can use different color spaces: :rgb (default), :hsl, or :hsv.
@@ -1538,14 +1404,12 @@
          _ (when (< n 2)
              (throw (ex-info "Need at least 2 colors to interpolate"
                              {:colors colors})))
-         ;; Calculate which segment and position within segment
          segment-size (/ 1.0 (dec n))
          segment-idx (min (dec n) (int (/ position segment-size)))
          segment-pos (/ (- position (* segment-idx segment-size)) segment-size)
          color1 (nth colors segment-idx)
          color2 (nth colors (min (inc segment-idx) (dec n)))
 
-         ;; Convert to working color space
          [c1 c2] (case color-space
                    :hsl [(rgb->hsl-coords (->rgb color1))
                          (rgb->hsl-coords (->rgb color2))]
@@ -1553,16 +1417,13 @@
                          (rgb->hsv-coords (->rgb color2))]
                    :rgb [(->rgb color1) (->rgb color2)])
 
-         ;; Interpolate each component
          interpolated (mapv (fn [v1 v2]
                               (+ v1 (* (- v2 v1) segment-pos)))
                             c1 c2)
 
-         ;; Handle hue interpolation specially (shortest path around circle)
          interpolated (if (#{:hsl :hsv} color-space)
                         (let [[h1] c1
                               [h2] c2
-                              ;; Find shortest hue path
                               diff (- h2 h1)
                               diff (cond
                                      (> diff 180) (- diff 360)
@@ -1574,7 +1435,6 @@
                            (nth interpolated 2)])
                         interpolated)
 
-         ;; Convert back to original format
          ;; These spaces stay in sRGB; clamp floating-point boundary noise.
          result (clamp-rgb
                  (case color-space
@@ -1596,10 +1456,6 @@
        (take 1 colors)
        (for [i (range steps)]
          (interpolate colors (/ i (dec steps)) color-space))))))
-
-;; =============================================================================
-;; Perceptual Color Difference (Delta E)
-;; =============================================================================
 
 (defn- rgb->xyz
   "CIE 1931 XYZ of an sRGB vector, with the Y of white at 1. The matrix
@@ -1660,30 +1516,23 @@
   ([color1 color2 threshold]
    (<= (delta-e color1 color2) (or threshold 2.3))))
 
-;; =============================================================================
-;; Color Temperature (Kelvin)
-;; =============================================================================
-
 (defn kelvin->rgb
   "Convert color temperature in Kelvin to RGB.
    Valid range: 1000K - 40000K. Based on Tanner Helland's algorithm."
   [kelvin]
   (if (<= 1000 kelvin 40000)
     (let [temp (/ kelvin 100.0)
-          ;; Calculate red
           r (if (<= temp 66)
               255
               (clamp (* 329.698727446
                         (Math/pow (- temp 60) -0.1332047592))
                      0 255))
-          ;; Calculate green
           g (if (<= temp 66)
               (let [g-calc (* 99.4708025861 (Math/log temp))]
                 (* 255 (clamp (/ (- g-calc 161.1195681661) 255) 0 1)))
               (clamp (* 288.1221695283
                         (Math/pow (- temp 60) -0.0755148492))
                      0 255))
-          ;; Calculate blue
           b (cond
               (>= temp 66) 255
               (<= temp 19) 0
@@ -1748,10 +1597,6 @@
       (when (and (<= duv max-duv) (<= 1000 cct 40000))
         (round cct 0)))))
 
-;; =============================================================================
-;; Oklab
-;; =============================================================================
-
 (defn rgb->oklab
   "Convert an sRGB vector [r g b], with channels from 0 to 255, to Oklab.
    Returns [l a b] without rounding: l uses a 0-1 lightness scale;
@@ -1763,7 +1608,6 @@
   [rgb]
   {:pre [(valid-rgb? rgb)]}
   (let [rgb01 (map #(/ % 255.0) rgb)
-        ;; Convert to linear RGB
         [r-lin g-lin b-lin] (map to-linear-rgb rgb01)
         l-root (Math/cbrt (+ (* 0.4122214708 r-lin)
                              (* 0.5363325363 g-lin)
@@ -1881,10 +1725,6 @@
   [oklab]
   (rgb->hex (clamp-rgb (oklab->rgb oklab))))
 
-;; =============================================================================
-;; OKLCh
-;; =============================================================================
-
 (def ^:private achromatic-chroma
   "Chroma below which a color counts as gray and its hue as 0. Grays
    converted from sRGB carry float noise around 2e-8."
@@ -1937,10 +1777,6 @@
    gamut like oklab->hex."
   [oklch]
   (oklab->hex (oklch->oklab oklch)))
-
-;; =============================================================================
-;; Colorspace implementations
-;; =============================================================================
 
 (defn- snap-channel
   "Round `x` to a whole number when float error leaves it within 1e-9 of
