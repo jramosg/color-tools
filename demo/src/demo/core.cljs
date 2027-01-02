@@ -4,10 +4,11 @@
    [jon.color-tools :as color]
    [reagent.core :as r]
    [reagent.dom.client :as rdomc]
-   [demo.sitetools :refer [start!]]))
+   [demo.sitetools :refer [start!]]
+   [demo.url-state :as url-state]))
 
-(def default-color "#3498db")
-(def default-converter-input "rgb(52, 152, 219)")
+(def default-color url-state/default-color)
+(def default-converter-input url-state/default-converter-input)
 
 ;; Theme
 (defonce theme (r/atom "light"))
@@ -16,8 +17,10 @@
   "Stored choice first, then the OS preference, light by default (as on
   jonramos.dev)."
   []
-  (let [stored (js/localStorage.getItem "color-tools-theme")
-        os-dark? (.-matches (js/matchMedia "(prefers-color-scheme: dark)"))
+  (let [stored (try (js/localStorage.getItem "color-tools-theme")
+                    (catch :default _ nil))
+        os-dark? (try (.-matches (js/matchMedia "(prefers-color-scheme: dark)"))
+                      (catch :default _ false))
         preferred (or stored (if os-dark? "dark" "light"))]
     (reset! theme preferred)
     (.setAttribute js/document.documentElement "data-theme" preferred)))
@@ -25,7 +28,8 @@
 (defn toggle-theme! []
   (let [next-theme (if (= @theme "dark") "light" "dark")]
     (reset! theme next-theme)
-    (js/localStorage.setItem "color-tools-theme" next-theme)
+    (try (js/localStorage.setItem "color-tools-theme" next-theme)
+         (catch :default _ nil))
     (.setAttribute js/document.documentElement "data-theme" next-theme)))
 
 (defn theme-toggle []
@@ -57,32 +61,81 @@
         [:path {:d "m5.8 5.8 2.8 2.8"}]
         [:path {:d "m23.4 23.4 2.9 2.9"}]]]]]))
 
-(defn- palette-hex [c]
-  (if (string? c) c (color/->hex c)))
-
-(defn- build-palette [{:keys [base strategy count]}]
-  (mapv palette-hex
-        (color/generate-palette (keyword strategy) base {:count count :angle 30})))
-
-(defn- with-palette-colors [palette]
-  (assoc palette :colors (build-palette palette)))
+(def ^:private with-palette-colors url-state/with-palette-colors)
 
 ;; State
 (def state
-  (r/atom
-   {:format "hex"
-    :color-picker default-color
-    :converter {:input default-converter-input :format "auto"}
-    :blend {:base default-color :overlay "#ff0000"}
-    :tst {:base default-color}
-    :gradient {:start default-color :end "#0000ff" :steps 10 :space "rgb"}
-    :alpha {:base "#ffffff" :overlay default-color :alpha-base 100 :alpha-overlay 50}
-    :delta {:color1 "#ff0000" :color2 "#fe0101"}
-    :kelvin {:temp 6500}
-    :theme-generator {:base default-color :mode "light" :level "aa"}
-    :contrast {:bg default-color :fg "#ffffff"}
-    :harmony {:base default-color}
-    :palette (with-palette-colors {:base default-color :strategy "analogous" :count 6})}))
+  (r/atom (url-state/default-state)))
+
+(def ^:private draft-storage-key "color-tools-state-v1")
+(def ^:private sync-debounce-ms 150)
+(defonce ^:private sync-timeout (atom nil))
+(defonce ^:private suppress-sync? (atom false))
+(defonce ^:private unload-listener-installed? (atom false))
+
+(defn- load-draft-from-storage []
+  (try
+    (when-let [raw (js/localStorage.getItem draft-storage-key)]
+      (js->clj (js/JSON.parse raw) :keywordize-keys true))
+    (catch :default _
+      nil)))
+
+(defn- save-draft-to-storage! [st]
+  (try
+    (js/localStorage.setItem draft-storage-key (js/JSON.stringify (clj->js st)))
+    (catch :default _
+      nil)))
+
+(defn- clear-draft-from-storage! []
+  (try
+    (js/localStorage.removeItem draft-storage-key)
+    (catch :default _
+      nil)))
+
+(defn- sync-url-from-state! [st]
+  (try
+    (let [qs (url-state/state->query-string st)
+          pathname js/window.location.pathname
+          hash js/window.location.hash
+          next-url (str pathname (when-not (str/blank? qs) (str "?" qs)) hash)
+          curr-url (str pathname js/window.location.search hash)]
+      (when (not= next-url curr-url)
+        (js/window.history.replaceState nil "" next-url)))
+    (catch :default _
+      nil)))
+
+(defn- cancel-pending-sync! []
+  (when-let [id @sync-timeout]
+    (js/clearTimeout id)
+    (reset! sync-timeout nil)))
+
+(defn- flush-sync! []
+  (when @sync-timeout
+    (cancel-pending-sync!)
+    (let [st @state]
+      (save-draft-to-storage! st)
+      (sync-url-from-state! st))))
+
+(defn- schedule-sync! [st]
+  (cancel-pending-sync!)
+  (reset! sync-timeout
+          (js/setTimeout
+           (fn []
+             (reset! sync-timeout nil)
+             (save-draft-to-storage! st)
+             (sync-url-from-state! st))
+           sync-debounce-ms)))
+
+(defn- hydrate-state-on-startup! []
+  (let [draft (load-draft-from-storage)
+        search (try js/window.location.search
+                    (catch :default _ ""))
+        hydrated (url-state/hydrate-state draft search)]
+    (reset! suppress-sync? true)
+    (try
+      (reset! state hydrated)
+      (finally
+        (reset! suppress-sync? false)))))
 
 (def format-cursor (r/cursor state [:format]))
 (def color-picker-cursor (r/cursor state [:color-picker]))
@@ -155,7 +208,11 @@
                    [:polyline {:points "21 16 21 21 16 21"}]
                    [:line {:x1 "15" :y1 "15" :x2 "21" :y2 "21"}]
                    [:line {:x1 "4" :y1 "4" :x2 "9" :y2 "9"}]]]
-   :zap [icon [:g [:polygon {:points "13 2 3 14 12 14 11 22 21 10 12 10 13 2"}]]]})
+   :zap [icon [:g [:polygon {:points "13 2 3 14 12 14 11 22 21 10 12 10 13 2"}]]]
+   :link [icon [:g [:path {:d "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"}]
+                [:path {:d "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"}]]]
+   :rotate-ccw [icon [:g [:polyline {:points "1 4 1 10 7 10"}]
+                      [:path {:d "M3.51 15a9 9 0 1 0 2.13-9.36L1 10"}]]]})
 
 (defonce toast-timeout (atom nil))
 (defonce toast (r/atom nil))
@@ -165,18 +222,48 @@
   (reset! toast msg)
   (reset! toast-timeout (js/setTimeout #(reset! toast nil) 1800)))
 
-(defn copy-to-clipboard [text]
-  (-> (js/navigator.clipboard.writeText text)
-      (.then #(show-toast! (str "Copied " text)))
-      (.catch (fn [_]
-                ;; fallback for non-HTTPS
-                (let [el (js/document.createElement "textarea")]
-                  (set! (.-value el) text)
-                  (.appendChild js/document.body el)
-                  (.select el)
-                  (js/document.execCommand "copy")
-                  (.removeChild js/document.body el)
-                  (show-toast! (str "Copied " text)))))))
+(defn copy-to-clipboard
+  ([text] (copy-to-clipboard text (str "Copied " text)))
+  ([text toast-msg]
+   (-> (js/navigator.clipboard.writeText text)
+       (.then #(show-toast! toast-msg))
+       (.catch (fn [_]
+                 ;; fallback for non-HTTPS
+                 (let [el (js/document.createElement "textarea")]
+                   (set! (.-value el) text)
+                   (.appendChild js/document.body el)
+                   (.select el)
+                   (js/document.execCommand "copy")
+                   (.removeChild js/document.body el)
+                   (show-toast! toast-msg)))))))
+
+(defn share-tool-link! [tool]
+  (let [base-url (str js/window.location.origin js/window.location.pathname)
+        url (url-state/build-tool-share-url base-url tool @state)]
+    (copy-to-clipboard url "Share link copied!")))
+
+(defn reset-to-defaults! []
+  (cancel-pending-sync!)
+  (clear-draft-from-storage!)
+  (reset! suppress-sync? true)
+  (try
+    (reset! state (url-state/default-state))
+    (finally
+      (reset! suppress-sync? false)))
+  (try
+    (let [pathname js/window.location.pathname
+          hash js/window.location.hash]
+      (js/window.history.replaceState nil "" (str pathname hash)))
+    (catch :default _
+      nil))
+  (show-toast! "Reset to defaults"))
+
+(defn- share-link-button [tool label]
+  [:button.btn.btn-secondary.btn-share
+   {:type "button"
+    :on-click #(share-tool-link! tool)
+    :aria-label (str "Share link to " label)}
+   (:link icons) "Share Link"])
 
 (defn- swatch-button
   [attrs & children]
@@ -288,7 +375,9 @@
          [:code (format-oklab (color/rgb->oklab rgb))]]
         [:div.conversion-item
          [:strong "OKLCH"]
-         [:code (format-oklch (color/rgb->oklch rgb))]]]]]]))
+         [:code (format-oklch (color/rgb->oklch rgb))]]]]
+      [:div.card-actions
+       [share-link-button :picker "Color Picker"]]]]))
 
 (def converter-format-options
   [{:value "auto" :label "Auto"}
@@ -678,7 +767,9 @@
        (doall (map-indexed (fn [i c]
                              ^{:key i}
                              [:div.gradient-step {:style {:background c :color (color/get-contrast-text c)} :data-color c}])
-                           gradient))]]]))
+                           gradient))]
+      [:div.card-actions
+       [share-link-button :gradient "Gradients"]]]]))
 
 (defn alpha-section []
   (let [{:keys [base overlay alpha-base alpha-overlay]} @alpha-cursor
@@ -922,8 +1013,10 @@
               [:span.theme-scale__step (name k)]
               [:code.theme-scale__hex (.toUpperCase hex)]])))]]
       [:div.palette-export
+       [share-link-button :theme "Accessible Theme Generator"]
        [:button.btn.btn-primary
-        {:on-click #(copy-to-clipboard (css-vars-text tokens))}
+        {:type "button"
+         :on-click #(copy-to-clipboard (css-vars-text tokens))}
         (:clipboard icons) "Copy CSS Variables"]]]]))
 
 (defn contrast-section []
@@ -961,7 +1054,9 @@
          [:div "Normal Text"]
          [:div.wcag-item__result (if pass-aaa [:<> (:check icons) " Pass"] [:<> (:x icons) " Fail"])]]]
        [:div.contrast-preview {:style {:background bg :color fg}}
-        "Sample text with this color combination"]]]]))
+        "Sample text with this color combination"]]
+      [:div.card-actions
+       [share-link-button :contrast "Accessibility & Contrast"]]]]))
 
 (defn harmony-section []
   (let [base (:base @harmony-cursor)
@@ -1062,8 +1157,10 @@
                         [:span.palette-swatch__hex upper-hex]]]))
                   colors))]
          [:div.palette-export
+          [share-link-button :palette "Palette Generator"]
           [:button.btn.btn-secondary
-           {:on-click #(copy-to-clipboard
+           {:type "button"
+            :on-click #(copy-to-clipboard
                         (str/join "\n" (map (fn [c] (.toUpperCase c)) colors)))}
            (:clipboard icons) "Copy All"]]])]]))
 
@@ -1088,7 +1185,14 @@
       ^{:key id}
       [:a {:href (str "#" id)}
        (get icons icon)
-       label]))])
+       label]))
+   [:button.section-nav__reset
+    {:type "button"
+     :on-click reset-to-defaults!
+     :title "Reset all tools to defaults"
+     :aria-label "Reset all tools to defaults"}
+    (:rotate-ccw icons)
+    "Reset"]])
 
 (defn toast-component []
   (when-let [msg @toast]
@@ -1115,11 +1219,32 @@
   (when-let [el (js/document.getElementById "theme-toggle-mount")]
     (rdomc/create-root el)))
 
+(defn- scroll-to-initial-hash!
+  ([] (scroll-to-initial-hash! 10))
+  ([attempts]
+   (let [hash js/window.location.hash]
+     (when (and (> (count hash) 1) (pos? attempts))
+       (let [target-id (subs hash 1)]
+         (js/requestAnimationFrame
+          (fn []
+            (if-let [el (js/document.getElementById target-id)]
+              (.scrollIntoView el #js {:behavior "instant" :block "start"})
+              (scroll-to-initial-hash! (dec attempts))))))))))
+
 (defn init []
   (init-theme!)
+  (hydrate-state-on-startup!)
+  (add-watch state ::url-sync
+             (fn [_ _ old-state new-state]
+               (when (and (not @suppress-sync?)
+                          (not= old-state new-state))
+                 (schedule-sync! new-state))))
+  (when (compare-and-set! unload-listener-installed? false true)
+    (js/window.addEventListener "pagehide" flush-sync!))
   (when toggle-root
     (rdomc/render toggle-root [theme-toggle]))
   (start! {:body [#'app]
            :title-prefix "Reagent: "
            :css-infiles ["site/public/css/examples.css"
-                         "site/public/css/main.css"]}))
+                         "site/public/css/main.css"]})
+  (r/after-render scroll-to-initial-hash!))

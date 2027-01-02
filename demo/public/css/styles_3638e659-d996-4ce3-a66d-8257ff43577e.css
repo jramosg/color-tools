@@ -419,6 +419,35 @@ main.container {
   text-underline-offset: 0.25em;
 }
 
+.section-nav__reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  transition:
+    color 0.16s,
+    border-color 0.16s,
+    background-color 0.16s;
+}
+
+.section-nav__reset svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.75;
+}
+
+.section-nav__reset:hover {
+  color: var(--text-primary);
+  border-color: var(--border-accent);
+  background: var(--accent-glow);
+}
+
 /* ---- Sections ---- */
 
 .section {
@@ -1717,7 +1746,28 @@ main.container {
 
 .palette-export {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+}
+
+.btn-share {
+  min-height: 2.5rem;
+  padding: 0.45rem 1rem;
+  font-size: 0.85rem;
+}
+
+.btn-share svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* ---- SEO Reference Content ---- */
@@ -2101,6 +2151,12 @@ main.container {
   .section-nav a {
     font-size: 0.75rem;
     padding: 0.35rem 0.7rem;
+  }
+
+  .section-nav__reset {
+    font-size: 0.75rem;
+    padding: 0.35rem 0.7rem;
+    margin-left: 0;
   }
 }
 
