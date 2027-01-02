@@ -66,7 +66,21 @@
    (input :tones "#6f1dbb" 6)
    (input :gradient ["#72c1d8" "#13ab9d"] 4 :hsv)
    (input :accessible? "#006ffb" "#ffffff" :aa)
-   (input :luminance [10.1 10.1 10.1])])
+   (input :luminance [10.1 10.1 10.1])
+   (input :hex->rgba "#00000080")
+   (input :hex->rgba "#3498db80")
+   (input :hex->rgba "#f08c")
+   (input :->rgba "rebeccapurple")
+   (input :->rgba "cornflowerblue")
+   (input :->rgba "transparent")
+   (input :->rgba "#ff0088cc")
+   (input :->rgba "hsl(204, 70%, 53%)")
+   (input :->rgba "oklab(0.65 -0.06 -0.11)")
+   (input :->rgba "oklch(0.65 0.13 243)")
+   (input :->hex "oklch(0.65 0.13 243)")
+   (input :hex->name "#00ffff")
+   (input :hex->name "#3498db")
+   (input :->name "slategray")])
 
 (defn cases
   "Return the deterministic inputs; no expected results are generated."

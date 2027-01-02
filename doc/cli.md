@@ -348,7 +348,7 @@ lab          lab(60.157 -6.096 -42.2295)
 oklab        oklab(0.6531 -0.0618 -0.1197)
 oklch        oklch(0.6531 0.1347 242.6867)
 alpha        1
-name         teal
+name         dodgerblue
 luminance    0.283
 brightness   130
 dark         false

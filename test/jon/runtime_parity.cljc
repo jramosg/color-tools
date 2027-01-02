@@ -39,7 +39,12 @@
    :get-contrast-text ct/get-contrast-text
    :luminance ct/luminance
    :warm? ct/warm?
-   :vibrant? ct/vibrant?})
+   :vibrant? ct/vibrant?
+   :hex->rgba ct/hex->rgba
+   :->rgba ct/->rgba
+   :->hex ct/->hex
+   :hex->name ct/hex->name
+   :->name ct/->name})
 
 (defn- plain [value]
   (cond

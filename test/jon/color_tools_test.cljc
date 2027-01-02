@@ -219,7 +219,7 @@
         (is (some? ex))
         (is (= "Invalid CSS RGBA format" (ex-message ex)))
         (is (= {:input "rgba(300,0,0,0.5)"} (ex-data ex)))))
-    (doseq [s ["rgba(255,0,0,1.5)" "red" "not-a-color"]
+    (doseq [s ["rgba(255,0,0,1.5)" "not-a-color"]
             f [sut/color sut/->rgba]]
       (let [ex (try (f s) nil (catch #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo) e e))]
         (is (some? ex) s)
@@ -1154,9 +1154,11 @@
     (let [red-name (sut/hex->name "#ff0000")]
       (is (string? red-name))
       (is (= "red" red-name)))
-    (doseq [[expected-name hex] sut/color-names]
-      (is (= expected-name (sut/hex->name hex)))
-      (is (= expected-name (sut/hex->name (str/upper-case hex)))))
+    (doseq [[expected-name hex] sut/color-names
+            :let [resolved (sut/hex->name hex)
+                  resolved-upper (sut/hex->name (str/upper-case hex))]]
+      (is (= hex (sut/name->hex resolved)) expected-name)
+      (is (= resolved resolved-upper) expected-name))
     (is (= "red" (sut/hex->name "#f00"))))
 
   (testing "hex->name preserves tie-breaking order for equidistant colors"
@@ -1205,7 +1207,8 @@
     (is (= "red" (sut/->name "#ff1100")))     ; Very close to red
     (is (= "red" (sut/->name [250 5 5])))     ; Very close to red RGB
     (is (= "blue" (sut/->name "#0011ff")))    ; Very close to blue
-    (is (= "white" (sut/->name [250 250 250]))) ; Very close to white
+    (is (= "snow" (sut/->name [250 250 250]))) ; Very close to snow
+    (is (= "white" (sut/->name [254 254 254]))) ; Very close to white
     (is (= "black" (sut/->name [10 10 10]))))   ; Very close to black
 
   (testing "->name matches hex->name across input representations and ties"
@@ -1540,6 +1543,85 @@
         (let [out (#'sut/normalize-color-input fmt)]
           (is (sut/color? out))
           (is (= [255 0 0] (sut/->rgb out))))))))
+
+(deftest test-css-color-4-names-and-hex-alpha
+  (testing "color-names contains all 148 W3C CSS Color 4 named keywords"
+    (is (= 148 (count sut/color-names)))
+    (is (= (sort (keys sut/color-names)) (keys sut/color-names)))
+    (doseq [[k hex] sut/color-names]
+      (is (string? k))
+      (is (= k (str/lower-case k)))
+      (is (re-matches #"^#[0-9a-f]{6}$" hex) k)
+      (is (= hex (sut/name->hex k)) k)
+      (is (= hex (sut/name->hex (str/upper-case k))) k)
+      (is (= (sut/hex->rgb hex) (sut/->rgb (sut/color k))) k)
+      (is (= (sut/hex->rgb hex) (sut/->rgb (sut/color (str/upper-case k)))) k)))
+
+  (testing "key W3C CSS Color 4 names and transparent"
+    (is (= (sut/->color 102 51 153) (sut/color "rebeccapurple")))
+    (is (= (sut/->color 255 127 80) (sut/color "coral")))
+    (is (= (sut/->color 112 128 144) (sut/color "slategray")))
+    (is (= (sut/->color 112 128 144) (sut/color "slategrey")))
+    (is (= (sut/->color 100 149 237) (sut/color "cornflowerblue")))
+    (is (= (sut/->color 240 248 255) (sut/color "aliceblue")))
+    (is (= (sut/->color 154 205 50) (sut/color "yellowgreen")))
+    (is (= "#00000000" (sut/name->hex "transparent")))
+    (is (= "#00000000" (sut/name->hex "TRANSPARENT")))
+    (is (= (sut/->color 0 0 0 0.0) (sut/color "transparent")))
+    (is (= [0 0 0 0.0] (sut/->rgba "transparent")))
+    (is (nil? (sut/name->hex nil)))
+    (is (nil? (sut/name->hex 42))))
+
+  (testing "4-digit and 8-digit hex validation, normalization, and alpha extraction"
+    (doseq [hex ["#f08c" "#F08C" "#3498db80" "#3498DB80" "#00000000" "#ffffffff"]]
+      (is (true? (sut/valid-hex? hex)) hex))
+    (doseq [bad ["f08c" "6500" "3498db80" "#12" "#12345" "#1234567" "#123456789" "#gggg"]]
+      (is (false? (sut/valid-hex? bad)) bad))
+    (is (= "#ff0088cc" (sut/normalize-hex "#f08c")))
+    (is (= "#3498db80" (sut/normalize-hex "#3498db80")))
+    (is (= [255 0 136] (sut/hex->rgb "#f08c")))
+    (is (= [52 152 219] (sut/hex->rgb "#3498db80")))
+    (is (= [0 0 0 (/ 128 255.0)] (sut/hex->rgba "#00000080")))
+    (is (= [52 152 219 (/ 128 255.0)] (sut/hex->rgba "#3498db80")))
+    (is (= [255 0 136 (/ 204 255.0)] (sut/hex->rgba "#f08c")))
+    (is (= [52 152 219 0.25] (sut/hex->rgba "#3498db80" 0.25)))
+    (is (= (sut/->color 52 152 219 (/ 128 255.0)) (sut/color-from-hex "#3498db80")))
+    (is (= (sut/->color 52 152 219 (/ 128 255.0)) (sut/color "#3498db80")))
+    (is (= (sut/->color 255 0 136 (/ 204 255.0)) (sut/color "#f08c")))
+    (is (= [52 152 219 (/ 128 255.0)] (sut/->rgba "#3498db80")))
+    (is (= [255 0 136 (/ 204 255.0)] (sut/->rgba "#f08c"))))
+
+  (testing "CSS hsl(), hsla(), oklab(), and oklch() strings in core parser"
+    (is (= (sut/->color 51 152 219 1.0) (sut/color "hsl(204, 70%, 53%)")))
+    (is (= (sut/->color 51 152 219 0.5) (sut/color "hsl(204 70% 53% / 0.5)")))
+    (is (= (sut/->color 51 152 219 0.25) (sut/color "hsl(204deg 70% 53% / 25%)")))
+    (is (= (sut/->color 51 152 219 0.5) (sut/color "hsla(204, 70%, 53%, 0.5)")))
+    (is (= (sut/->color 59 151 212 1.0) (sut/color "oklab(0.65 -0.06 -0.11)")))
+    (is (= (sut/->color 59 151 212 0.5) (sut/color "oklab(65% -0.06 -0.11 / 50%)")))
+    (is (= "#3b97d4" (sut/->hex "oklab(0.65 -0.06 -0.11)")))
+    (let [c (sut/color "oklch(0.65 0.13 243)")]
+      (is (sut/color? c))
+      (is (= (sut/oklch->hex [0.65 0.13 243]) (sut/->hex c)))
+      (is (= 1.0 (:a c))))
+    (is (= 0.4 (:a (sut/color "oklch(65% 0.13 243deg / 0.4)"))))
+    (doseq [bad ["hsl(204, 150%, 53%)"
+                 "hsl(10%, 70%, 53%)"
+                 "hsla(204, 70%, 53%, 1.5)"
+                 "oklch(0.65 -0.1 243)"
+                 "oklab(1e200 0 0)"
+                 "oklab(0.5 10deg 0)"
+                 "cmyk(0, 0, 0, 1)"]]
+      (is (thrown? #?(:clj clojure.lang.ExceptionInfo :cljs ExceptionInfo)
+                   (sut/color bad))
+          bad)))
+
+  (testing "hex->name is deterministic across alias pairs"
+    (is (= "aqua" (sut/hex->name "#00ffff")))
+    (is (= "fuchsia" (sut/hex->name "#ff00ff")))
+    (is (= "gray" (sut/hex->name "#808080")))
+    (is (= "slategray" (sut/hex->name "#708090")))
+    (is (= "rebeccapurple" (sut/hex->name "#663399")))
+    (is (= "red" (sut/hex->name "#ff000080")))))
 
 ;; =============================================================================
 ;; Tests for New Features
