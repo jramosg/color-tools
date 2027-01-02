@@ -1,20 +1,20 @@
-# Workflow Guide
+# Workflow guide
 
 Build theme CSS, blend layers, generate gradients, compare colors or model
 lighting controls. For argument types and return values, see the
 [API reference](api-reference.md).
 
-## Table of Contents
+## Table of contents
 
-- [Color Blending Modes](#color-blending-modes)
-- [Tints, Shades, and Tones](#tints-shades-and-tones)
-- [Alpha Blending and Compositing](#alpha-blending-and-compositing)
-- [Color Interpolation and Gradients](#color-interpolation-and-gradients)
-- [Perceptual Color Difference](#perceptual-color-difference)
-- [Color Temperature (Kelvin)](#color-temperature-kelvin)
-- [Accessible Theme Generation](#accessible-theme-generation)
+- [Color blending modes](#color-blending-modes)
+- [Tints, shades, and tones](#tints-shades-and-tones)
+- [Alpha blending and compositing](#alpha-blending-and-compositing)
+- [Color interpolation and gradients](#color-interpolation-and-gradients)
+- [Perceptual color difference](#perceptual-color-difference)
+- [Color temperature (Kelvin)](#color-temperature-kelvin)
+- [Accessible theme generation](#accessible-theme-generation)
 
-## Color Blending Modes
+## Color blending modes
 
 Combine a base color and an overlay with multiply, screen or overlay blending.
 
@@ -83,7 +83,7 @@ darker; light areas get lighter.
 - Contrast adjustments
 - High-contrast color effects
 
-### Preserving Input Format
+### Preserving input format
 
 Blending functions preserve the base color's input format:
 
@@ -103,17 +103,17 @@ Blending functions preserve the base color's input format:
 ;=> #Color{:r 0 :g 0 :b 0 :a 1.0}
 ```
 
-## Tints, Shades, and Tones
+## Tints, shades, and tones
 
 Mix a base color with white for tints, black for shades or gray for tones.
 
 ### Definitions
 
-- **Tint**: Color + White (lightens while preserving hue)
-- **Shade**: Color + Black (darkens while preserving hue)  
-- **Tone**: Color + Gray (reduces saturation/vibrancy)
+- **Tint.** Mix a color with white to lighten it while keeping its hue.
+- **Shade.** Mix a color with black to darken it while keeping its hue.
+- **Tone.** Mix a color with gray to reduce its saturation.
 
-### Creating Single Variations
+### Creating single variations
 
 ```clojure
 (def base-color "#3498db")  ; A nice blue
@@ -136,7 +136,7 @@ The amount parameter (0-1) controls how much white/black/gray to mix:
 - 0.5 = 50% mixed
 - 1.0 = pure white/black/gray
 
-### Generating Color Scales
+### Generating color scales
 
 Use tint, shade, and tone series for design system scales:
 
@@ -154,7 +154,7 @@ Use tint, shade, and tone series for design system scales:
 ;=> ["#d2564a" "#be6157" "#a96b65" "#957672" "#808080"]
 ```
 
-### Building Design Systems
+### Building design systems
 
 ```clojure
 ;; Create a brand palette
@@ -177,11 +177,11 @@ palette
 ;    :primary-muted "#47b576"}
 ```
 
-## Alpha Blending and Compositing
+## Alpha blending and compositing
 
 Alpha blending controls how transparent colors stack.
 
-### Porter-Duff Alpha Compositing
+### Porter-Duff alpha compositing
 
 `alpha-blend` implements Porter-Duff "source over" compositing:
 
@@ -195,7 +195,7 @@ Alpha blending controls how transparent colors stack.
 ;; c_out = (c_overlay * a_overlay + c_base * a_base * (1 - a_overlay)) / a_out
 ```
 
-### Setting Alpha Channels
+### Setting alpha channels
 
 ```clojure
 ;; Add transparency to a color
@@ -210,7 +210,7 @@ Alpha blending controls how transparent colors stack.
 ;=> Color record with alpha 0.3
 ```
 
-### Layering Colors
+### Layering colors
 
 ```clojure
 ;; Simulate layered UI elements
@@ -225,7 +225,7 @@ Alpha blending controls how transparent colors stack.
 (def final (color/alpha-blend layer1 overlay2))
 ```
 
-### Practical Example: Glass Morphism
+### Practical example: glass morphism
 
 ```clojure
 (defn create-glass-effect [background-color glass-tint alpha blur]
@@ -241,11 +241,11 @@ Alpha blending controls how transparent colors stack.
 ;    :border "1px solid rgba(255,255,255,0.18)"}
 ```
 
-## Color Interpolation and Gradients
+## Color interpolation and gradients
 
 Interpolate between color stops for animations, chart scales or UI transitions.
 
-### Basic Interpolation
+### Basic interpolation
 
 ```clojure
 ;; Find the color halfway between red and blue
@@ -260,7 +260,7 @@ Interpolate between color stops for animations, chart scales or UI transitions.
 ;=> "#4000bf"  ; More blue than red
 ```
 
-### Multi-Color Interpolation
+### Multi-color interpolation
 
 ```clojure
 ;; Interpolate through multiple colors
@@ -276,7 +276,7 @@ Interpolate between color stops for animations, chart scales or UI transitions.
 ;=> "#0000ff"
 ```
 
-### Choosing an Interpolation Space
+### Choosing an interpolation space
 
 Choose `:rgb` to mix channels or `:hsl` to interpolate hue, saturation and
 lightness:
@@ -304,7 +304,7 @@ lightness:
 ;=> "#80ff00"  ; Chartreuse: hue 90°, halfway from red to cyan
 ```
 
-### Creating Gradients
+### Creating gradients
 
 ```clojure
 ;; Simple 2-color gradient
@@ -320,7 +320,7 @@ lightness:
 ;=> Twenty colors from blue to red
 ```
 
-### Practical Examples
+### Practical examples
 
 **Heat Map Colors:**
 ```clojure
@@ -347,7 +347,7 @@ lightness:
 ;=> Color at 50% of animation
 ```
 
-## Perceptual Color Difference
+## Perceptual color difference
 
 Compare RGB channel differences with `color-distance`, or CIE L*a*b*
 coordinates with the CIE76 `delta-e` function.
@@ -370,14 +370,14 @@ coordinates with the CIE76 `delta-e` function.
 ;=> 0.08  ; Also imperceptible
 ```
 
-### Choosing a Similarity Threshold
+### Choosing a similarity threshold
 
 Smaller Delta E values indicate a closer match in CIE L*a*b*. The
 `perceptually-similar?` default threshold is `2.3`. Choose a threshold for
 your application and compare sample colors under the intended viewing
 conditions.
 
-### Checking Similarity
+### Checking similarity
 
 ```clojure
 ;; Using default threshold (2.3 JND - Just Noticeable Difference)
@@ -392,7 +392,7 @@ conditions.
 ;=> true   ; Delta E 0.37 is under the stricter 1.0
 ```
 
-### LAB Color Space
+### LAB color space
 
 Delta E uses the CIE L\*a\*b\* color space:
 
@@ -409,7 +409,7 @@ Delta E uses the CIE L\*a\*b\* color space:
 ;; Negative a = more green
 ```
 
-### Oklab Lightness
+### Oklab lightness
 
 Use `rgb->oklab` to work with Oklab coordinates. Pass an sRGB vector with
 channels from `0` to `255`, or convert another input format with `->rgb`.
@@ -427,7 +427,7 @@ See [`rgb->oklab` in the API reference](api-reference.md#rgb-oklab) for
 the other axes and numeric examples. Use `delta-e` for CIE76 differences in
 CIE L*a*b*.
 
-### Lightness Ramps in Oklab
+### Lightness ramps in Oklab
 
 Build an Oklab lightness ramp by changing `l` while keeping `a` and `b`.
 Convert each step back with `oklab->hex`:
@@ -454,7 +454,7 @@ These functions also take the `Oklab` record that `->oklab-space` returns:
 ;=> true
 ```
 
-### Hue and Chroma in OKLCh
+### Hue and chroma in OKLCh
 
 Rotate OKLCh hue while keeping Oklab lightness and chroma fixed. Check the
 gamut before exporting; sRGB clamping can change those coordinates:
@@ -476,7 +476,7 @@ Change chroma to vary saturation while keeping the OKLCh lightness and hue:
 Check high-chroma colors with `(color/in-gamut? (color/oklch->oklab lch))`
 before exporting to hex.
 
-### Practical Applications
+### Practical applications
 
 **Color Palette Deduplication:**
 ```clojure
@@ -504,21 +504,21 @@ before exporting to hex.
 ;=> "#3498db"  ; Closest brand color
 ```
 
-## Color Temperature (Kelvin)
+## Color temperature (Kelvin)
 
 Model the color of a black-body light source from its temperature in Kelvin.
 
-### Common Color Temperatures
+### Common color temperatures
 
-- **1800K**: Candlelight (warm orange)
-- **2700K**: Incandescent bulb (warm white)
-- **3000K**: Warm white LED
-- **4000K**: Neutral white
-- **5000K**: Cool white
-- **6500K**: Daylight (bluish white)
-- **10000K**: Clear blue sky (deep blue)
+- **1800K.** Candlelight (warm orange).
+- **2700K.** Incandescent bulb (warm white).
+- **3000K.** Warm white LED.
+- **4000K.** Neutral white.
+- **5000K.** Cool white.
+- **6500K.** Daylight (bluish white).
+- **10000K.** Clear blue sky (deep blue).
 
-### Converting Temperature to Color
+### Converting temperature to color
 
 ```clojure
 ;; Candlelight
@@ -541,7 +541,7 @@ Model the color of a black-body light source from its temperature in Kelvin.
 ;=> [202 218 255]
 ```
 
-### Approximating Temperature from Color
+### Approximating temperature from color
 
 ```clojure
 ;; Works best for colors on the black body curve
@@ -556,7 +556,7 @@ Model the color of a black-body light source from its temperature in Kelvin.
 ;=> nil  ; Pure red is outside the curve
 ```
 
-### Valid Range
+### Valid range
 
 The temperature functions accept values from 1000K to 40000K:
 
@@ -568,7 +568,7 @@ The temperature functions accept values from 1000K to 40000K:
 (color/kelvin->rgb 50000)  ; Exception: out of range
 ```
 
-### Practical Applications
+### Practical applications
 
 **Adjustable Lighting UI:**
 ```clojure
@@ -620,12 +620,12 @@ mood-presets
 ;    :energizing "#fffefa"}
 ```
 
-## Accessible Theme Generation
+## Accessible theme generation
 
 Generate surfaces, foregrounds, brand colors, borders, a focus ring and a
 numeric scale from one brand color with `accessible-theme`.
 
-### Creating a Light Theme
+### Creating a light theme
 
 ```clojure
 (def theme
@@ -652,7 +652,7 @@ foreground colors meet the requested WCAG level. On brand tokens
 ;=> true
 ```
 
-### Dark Mode and Stricter Contrast
+### Dark mode and stricter contrast
 
 Use `:mode :dark` to derive dark surfaces from the same brand color. Use
 `:level :aaa` when normal body text needs the stricter AAA threshold.
@@ -686,7 +686,7 @@ against your required level:
 ;    :on-primary "#000000"}
 ```
 
-### Exporting CSS Variables
+### Exporting CSS variables
 
 Export the theme map as CSS custom properties with `theme->css-vars`:
 
@@ -701,7 +701,7 @@ Export the theme map as CSS custom properties with `theme->css-vars`:
 ;    ...}
 ```
 
-### Applying Tokens in ClojureScript
+### Applying tokens in ClojureScript
 
 ```clojure
 (defn theme-style [brand mode]
@@ -716,7 +716,7 @@ Export the theme map as CSS custom properties with `theme->css-vars`:
     "Save"]])
 ```
 
-### Palettes vs Themes
+### Palettes vs themes
 
 Choose `analogous`, `triadic` or `monochromatic` for color harmonies and chart
 palettes. Choose `accessible-theme` for named UI roles with foreground colors

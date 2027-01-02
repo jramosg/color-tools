@@ -173,7 +173,7 @@
             "name": "Is this color converter free?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Color Tools is free to use in the browser and is powered by an open-source Clojure and ClojureScript library."
+              "text": "Yes. Color Tools is free to use in the browser and uses the open-source color-tools Clojure and ClojureScript library."
             }
           },
           {
@@ -290,8 +290,7 @@
           </h1>
           <p class="tagline">
             Interactive color manipulation tools for designers and developers.
-            Powered by the open-source <strong>color-tools</strong> Clojure
-            library.
+            Uses the open-source <strong>color-tools</strong> Clojure library.
           </p>
           <div class="header-links">
             <a
@@ -377,15 +376,14 @@
             <h2>About Color Tools</h2>
             <div class="card">
               <p>
-                Color Tools is a free, interactive color manipulation
-                application for designers, developers, and anyone working with
-                digital colors. Create design systems, verify accessibility
-                compliance, and explore color theory - all in one place.
+                Color Tools is a free browser application for converting color
+                formats, checking WCAG contrast, generating palettes, and
+                building theme tokens.
               </p>
               <p>
-                Every feature is powered by <strong>color-tools</strong>, an
-                open-source Clojure/ClojureScript library you can use in your
-                own projects.
+                Every tool runs on <strong>color-tools</strong>, an open-source
+                Clojure and ClojureScript library you can use in your own
+                projects.
               </p>
             </div>
           </section>
@@ -393,13 +391,13 @@
           <section class="section">
             <h2>Features</h2>
             <div class="card">
-              <h3>Color Picker & Converter</h3>
+              <h3>Color picker & converter</h3>
               <p>
                 Convert between HEX, RGB, HSL, and HSV color formats instantly.
                 Copy values in your preferred format with one click.
               </p>
 
-              <h3>RGB to HEX, HEX to RGB & CSS Color Converter</h3>
+              <h3>RGB to HEX, HEX to RGB & CSS color converter</h3>
               <p>
                 Paste common CSS color formats such as #3498db,
                 rgb(52, 152, 219), rgba(52, 152, 219, 0.75),
@@ -407,48 +405,48 @@
                 HEX, RGB, RGBA, HSL, HSV, and CSS variable output.
               </p>
 
-              <h3>Blending Modes</h3>
+              <h3>Blending modes</h3>
               <p>
                 Preview Photoshop-style blending modes including Multiply,
                 Screen, and Overlay. Composite transparent colors with alpha
                 blending.
               </p>
 
-              <h3>Tints, Shades & Tones</h3>
+              <h3>Tints, shades & tones</h3>
               <p>
                 Generate color scales by mixing with white (tints), black
-                (shades), or gray (tones). Essential for building consistent
+                (shades), or gray (tones) to build consistent step ramps for
                 design systems.
               </p>
 
-              <h3>Gradient Generator</h3>
+              <h3>Gradient generator</h3>
               <p>
                 Create smooth multi-step color gradients interpolated in RGB,
                 HSL, or HSV color spaces. Control the number of steps for
                 precise output.
               </p>
 
-              <h3>WCAG Contrast Checker</h3>
+              <h3>WCAG contrast checker</h3>
               <p>
                 Test foreground/background color pairs against WCAG 2.1
                 accessibility standards. Check compliance for AA and AAA levels,
                 normal and large text.
               </p>
 
-              <h3>Color Harmonies</h3>
+              <h3>Color harmonies</h3>
               <p>
                 Generate complementary, analogous, triadic, and tetradic color
-                schemes rooted in color theory.
+                schemes by rotating hue angles around the color wheel.
               </p>
 
-              <h3>Color Temperature (Kelvin)</h3>
+              <h3>Color temperature (Kelvin)</h3>
               <p>
                 Convert color temperatures from 1000K to 15000K into RGB values.
                 Includes presets for candlelight, daylight, and overcast
                 conditions.
               </p>
 
-              <h3>Perceptual Color Difference (Delta E)</h3>
+              <h3>Perceptual color difference (Delta E)</h3>
               <p>
                 Measure how different two colors appear to the human eye using
                 the CIE76 Delta E formula.
@@ -590,8 +588,8 @@
         <details>
           <summary>Is this color converter free?</summary>
           <p>
-            Yes. Color Tools is free to use in the browser and is powered by
-            an open-source Clojure and ClojureScript library.
+            Yes. Color Tools is free to use in the browser and uses the
+            open-source color-tools Clojure and ClojureScript library.
           </p>
         </details>
 
@@ -619,7 +617,7 @@
     <footer class="footer" role="contentinfo">
       <div class="container">
         <p>
-          color-tools by <strong>Jon Ramos</strong> -
+          color-tools by <strong>Jon Ramos</strong> &middot;
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="14"
@@ -668,7 +666,7 @@
               href="https://buymeacoffee.com/jramosg"
               target="_blank"
               rel="noopener noreferrer"
-              >☕ Support</a
+              >Support</a
             >
           </p>
         </nav>
@@ -683,7 +681,23 @@
       rel="noopener noreferrer"
       aria-label="Buy me a coffee"
     >
-      <span class="bmc-float__icon">☕</span>
+      <span class="bmc-float__icon"
+        ><svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
+          /></svg
+      ></span>
       <span class="bmc-float__label">Support</span>
     </a>
 

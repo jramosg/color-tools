@@ -1,4 +1,4 @@
-# Command-Line Interface
+# Command-line interface
 
 Use `color-tools` to convert colors, adjust them, generate palettes and
 gradients, check WCAG contrast, or export theme CSS. Run commands on

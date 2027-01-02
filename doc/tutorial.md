@@ -1,4 +1,4 @@
-# Tutorial: Working with Colors in Clojure
+# Tutorial: working with colors in Clojure
 
 Use these examples to learn the main `jon/color-tools` workflows.
 
@@ -10,9 +10,9 @@ Add the library to your project and require it:
 (require '[jon.color-tools :as color])
 ```
 
-## Chapter 1: Color Formats and Conversions
+## Chapter 1: color formats and conversions
 
-### Color Formats
+### Color formats
 
 Choose a color representation for the task:
 
@@ -44,12 +44,12 @@ Choose a color representation for the task:
 [9 80 100]
 ```
 
-### Basic Conversions
+### Basic conversions
 
 Convert strings, RGB vectors or records with `->rgb`, `->hex` and `->hsl`.
 For a known input space, call its converter, such as `hsl->rgb`.
 
-#### Universal Conversion Functions
+#### Universal conversion functions
 
 These functions accept any supported color input:
 
@@ -85,7 +85,7 @@ These functions accept any supported color input:
 ;=> [11 100 60]
 ```
 
-#### Format-Specific Functions
+#### Format-specific functions
 
 Parse CSS strings or convert known coordinate formats:
 
@@ -130,9 +130,9 @@ Validate colors at user-input boundaries:
 (color/valid-hsl? [204 70 53]) ;=> true
 ```
 
-## Chapter 2: Color Manipulation
+## Chapter 2: color manipulation
 
-### Lightness and Darkness
+### Lightness and darkness
 
 Adjust lightness while preserving the input type:
 
@@ -191,7 +191,7 @@ Control saturation. These functions also accept CSS color strings:
 ;=> "#808080"
 ```
 
-### Hue Shifting
+### Hue shifting
 
 Rotate colors around the color wheel:
 
@@ -211,14 +211,14 @@ Rotate colors around the color wheel:
 ;=> "#3cd7e7"
 ```
 
-## Chapter 3: Accessibility and Contrast
+## Chapter 3: accessibility and contrast
 
-### Contrast Thresholds
+### Contrast thresholds
 
 WCAG defines minimum contrast ratios for accessibility:
-- **AA Normal**: 4.5:1 minimum
-- **AA Large**: 3:1 minimum  
-- **AAA Normal**: 7:1 minimum
+- **AA normal.** 4.5:1 minimum.
+- **AA large.** 3:1 minimum.
+- **AAA normal.** 7:1 minimum.
 
 ```clojure
 ;; Check contrast ratio
@@ -232,7 +232,7 @@ WCAG defines minimum contrast ratios for accessibility:
 ;=> 10.98  ; Excellent contrast
 ```
 
-### Accessibility Checking
+### Accessibility checking
 
 ```clojure
 (def background "#f8f9fa")
@@ -249,7 +249,7 @@ WCAG defines minimum contrast ratios for accessibility:
 ;=> false
 ```
 
-### Finding Accessible Colors
+### Finding accessible colors
 
 Find accessible alternatives by adjusting lightness:
 
@@ -266,9 +266,9 @@ Find accessible alternatives by adjusting lightness:
 ;=> "#841b10"  ; The large-text threshold allows a lighter red
 ```
 
-### Generating Accessible Theme Tokens
+### Generating accessible theme tokens
 
-Generate foreground/background pairs, a focus ring, borders and a 50–900
+Generate foreground/background pairs, a focus ring, borders and a 50 to 900
 scale from one brand color with `accessible-theme`.
 
 ```clojure
@@ -311,9 +311,9 @@ For frontend apps, export the generated tokens as CSS custom properties:
 ;    ...}
 ```
 
-## Chapter 4: Palette Generation
+## Chapter 4: palette generation
 
-### Color Harmony
+### Color harmony
 
 Generate complementary, triadic, split-complementary or analogous palettes:
 
@@ -337,7 +337,7 @@ Generate complementary, triadic, split-complementary or analogous palettes:
 ;=> ["#e7a23c" "#d7e73c" "#82e73c" "#3ce74c"]
 ```
 
-### Monochromatic Palettes
+### Monochromatic palettes
 
 Create palettes using variations of a single hue:
 
@@ -346,7 +346,7 @@ Create palettes using variations of a single hue:
 ;=> ["#0f3a57" "#1f6594" "#328fcd" "#73b0d8" "#b1d1e7"]
 ```
 
-### Palette Strategies
+### Palette strategies
 
 Select a harmony and pass its options to `generate-palette`:
 
@@ -364,9 +364,9 @@ Select a harmony and pass its options to `generate-palette`:
 ;; Returns three random hex colors, different on each call
 ```
 
-## Chapter 5: Color Analysis
+## Chapter 5: color analysis
 
-### Basic Properties
+### Basic properties
 
 Analyze color characteristics:
 
@@ -385,7 +385,7 @@ Analyze color characteristics:
 (color/cool? navy)        ;=> true  ; blue family
 ```
 
-### Vibrancy and Saturation
+### Vibrancy and saturation
 
 ```clojure
 (def vibrant "#ff1744")  ; Hot pink
@@ -399,7 +399,7 @@ Analyze color characteristics:
 ;=> true   ; saturation is 100%
 ```
 
-### Color Distance
+### Color distance
 
 Measure RGB distance between two colors:
 
@@ -416,9 +416,9 @@ Measure RGB distance between two colors:
 ;=> false  ; Too different
 ```
 
-## Chapter 6: Application Examples
+## Chapter 6: application examples
 
-### Example 1: Accessible App Theme
+### Example 1: accessible app theme
 
 ```clojure
 (defn build-theme-css [brand-color mode]
@@ -435,7 +435,7 @@ Measure RGB distance between two colors:
 ;    ...}
 ```
 
-### Example 2: Accessibility Checker
+### Example 2: accessibility checker
 
 ```clojure
 (defn check-color-accessibility [bg-color text-colors]
@@ -455,7 +455,7 @@ Measure RGB distance between two colors:
 ;    {:color "#999999", :ratio 2.85, :aa-normal false, :aa-large false, :aaa-normal false})
 ```
 
-### Example 3: Dynamic Color Scaling
+### Example 3: dynamic color scaling
 
 ```clojure
 (defn create-color-scale [start-color end-color steps]
@@ -467,7 +467,7 @@ Measure RGB distance between two colors:
 ;=> ["#3498db" "#6185b3" "#8e728c" "#ba5f64" "#e74c3c"]
 ```
 
-## More Examples
+## More examples
 
 See the [API reference](api-reference.md) for supported inputs, precision
 options and return types. The [workflow guide](workflow-guide.md) covers

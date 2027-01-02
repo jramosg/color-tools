@@ -1,10 +1,10 @@
-# API Reference
+# API reference
 
 This reference covers the public API in `jon.color-tools`. Most functions
 accept hex strings, RGB vectors, RGBA vectors, CSS `rgb()`/`rgba()` strings, or
 `Color` records unless the parameter says otherwise.
 
-## Color Inputs
+## Color inputs
 
 - Hex strings: `"#ff0000"`, `"#f00"`, `"ff0000"`
 - RGB vectors: `[255 0 0]`
@@ -226,7 +226,7 @@ are at most 255, but it does reject an alpha outside 0 to 1.
 ;=> false
 ```
 
-## Format Conversion
+## Format conversion
 
 ### `normalize-hex`
 
@@ -309,7 +309,7 @@ preserves full precision and returns doubles.
 (hsl->rgb hsl {:full-precision? true}) => [r g b]
 ```
 
-Converts HSL to RGB on the 0–255 scale, rounded to integers by default.
+Converts HSL to RGB on the 0 to 255 scale, rounded to integers by default.
 The options form preserves fractional channels.
 
 ### `hex->hsl`
@@ -345,7 +345,7 @@ preserves full precision and returns doubles.
 (hsv->rgb hsv {:full-precision? true}) => [r g b]
 ```
 
-Converts HSV to RGB on the 0–255 scale, rounded to integers by default.
+Converts HSV to RGB on the 0 to 255 scale, rounded to integers by default.
 The options form preserves fractional channels.
 
 ### `normalize-css-color-string`
@@ -384,7 +384,7 @@ which `valid-css-rgb?` accepts.
 Parses a valid CSS `rgba()` string. Throws `ex-info` for a channel above 255,
 which `valid-css-rgba?` accepts.
 
-## Color Records and Universal Conversion
+## Color records and universal conversion
 
 ### `color`
 
@@ -577,7 +577,7 @@ call `->rgb-space` on an `Oklab`, so they accept the record too.
 ;=> "#336699"
 ```
 
-## Color Manipulation
+## Color manipulation
 
 ### `lighten`
 
@@ -635,7 +635,7 @@ Inverts RGB channels.
 
 Converts a color to grayscale using luminance weights.
 
-## Contrast and Accessibility
+## Contrast and accessibility
 
 Choose a function for the input and result you need:
 
@@ -768,7 +768,7 @@ heading: it keeps white on mid-tones where `:aa` needs black.
 `accessible-theme` picks `:on-primary`, `:on-secondary` and `:on-accent` with
 this function, at the theme's level.
 
-## Palette Generation
+## Palette generation
 
 ### `complementary`
 
@@ -844,7 +844,7 @@ Generates palettes with `:monochromatic`, `:analogous`, `:triadic`,
 
 Supported options include `:count` and `:angle`, depending on strategy.
 
-## Accessible Design Tokens
+## Accessible design tokens
 
 ### `accessible-theme`
 
@@ -857,8 +857,8 @@ Generates WCAG-aware UI color tokens from one brand color.
 
 Options:
 
-- `:mode` - `:light` or `:dark`; defaults to `:light`
-- `:level` - `:aa`, `:aa-large`, or `:aaa`; defaults to `:aa`
+- `:mode`: `:light` or `:dark`; defaults to `:light`.
+- `:level`: `:aa`, `:aa-large`, or `:aaa`; defaults to `:aa`.
 
 Returned tokens:
 
@@ -906,7 +906,7 @@ to `"--ct-"`.
 ;    ...}
 ```
 
-## Mixing, Blending, and Alpha
+## Mixing, blending, and alpha
 
 ### `mix`
 
@@ -1018,7 +1018,7 @@ Sets the alpha channel for a color. Translucent string output accepts
 `:decimal-places` or `:significant-digits` in `options`. These options affect
 only the exported string; vector and record results keep their alpha.
 
-## Interpolation and Gradients
+## Interpolation and gradients
 
 ### `interpolate`
 
@@ -1046,7 +1046,7 @@ Generates a gradient with `steps` colors. Color space defaults to `:rgb`.
 Each step is interpolated directly from the input stops at full precision;
 vector gradients retain fractional channels.
 
-## Color Difference and Similarity
+## Color difference and similarity
 
 ### `color-distance`
 
@@ -1271,7 +1271,7 @@ Calculates CIE76 Delta E perceptual difference.
 
 Checks Delta E against `threshold`, which defaults to `2.3`.
 
-## Names and Temperature
+## Names and temperature
 
 ### `name->hex`
 
@@ -1414,7 +1414,7 @@ primaries such as pure red have no meaningful temperature.
 ;=> nil
 ```
 
-## Numeric Helpers
+## Numeric helpers
 
 ### `parse-int`
 
